@@ -1,0 +1,21 @@
+[Unit]
+Description=PC MASTER repair ticketing
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=pc-master
+Group=pc-master
+WorkingDirectory=/opt/pc-master
+EnvironmentFile=/etc/pc-master.env
+ExecStart=/opt/pc-master/bin/pc-master
+Restart=on-failure
+RestartSec=3
+StateDirectory=pc-master
+StateDirectoryMode=0700
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

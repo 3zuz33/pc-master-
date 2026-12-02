@@ -5,8 +5,8 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const root = path.resolve(__dirname, "..");
 const executable =
-  process.argv[2] || path.join(root, "build", "Release", "pc_ticketing.exe");
-const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "bench-integration-"));
+  process.argv[2] || path.join(root, "build", "Release", "pc-master.exe");
+const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "pc-master-integration-"));
 const origin = "http://127.0.0.1:18089";
 const revisions = new Map();
 let server,
@@ -16,10 +16,10 @@ async function start(directory) {
   server = spawn(executable, [], {
     env: {
       ...process.env,
-      BENCH_DATA_DIR: directory,
-      BENCH_PORT: "18089",
-      BENCH_ORIGIN: origin,
-      BENCH_PUBLIC_DIR: path.join(root, "public"),
+      PC_MASTER_DATA_DIR: directory,
+      PC_MASTER_PORT: "18089",
+      PC_MASTER_ORIGIN: origin,
+      PC_MASTER_PUBLIC_DIR: path.join(root, "public"),
     },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
@@ -66,7 +66,7 @@ async function request(
       method,
       headers: {
         "Content-Type": "application/json",
-        "X-Bench-Request": "1",
+        "X-PC-Master-Request": "1",
         Origin: origin,
         Cookie: cookie,
         ...headers,
@@ -168,7 +168,7 @@ async function request(
   await request("tickets", "POST", ticket, 403, {
     Origin: "https://attacker.invalid",
   });
-  await request("tickets", "POST", ticket, 403, { "X-Bench-Request": "" });
+  await request("tickets", "POST", ticket, 403, { "X-PC-Master-Request": "" });
   assert.equal(
     (await request("tickets/search?q=" + encodeURIComponent("O'Connor")))
       .length,

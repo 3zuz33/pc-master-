@@ -52,7 +52,7 @@ async function api(path, method = "GET", body) {
   const response = await fetch("/api/" + path, {
     method,
     cache: "no-store",
-    headers: { "Content-Type": "application/json", "X-Bench-Request": "1" },
+    headers: { "Content-Type": "application/json", "X-PC-Master-Request": "1" },
     body: payload,
   });
   if (response.status === 401 && path !== "login")
@@ -613,7 +613,7 @@ async function checkServerStatus() {
   $("server-status-text").textContent = up ? "Server · Up" : "Server · Down";
   $("connection-message").textContent = up
     ? "Connected. Your C++ server is responding."
-    : "Cannot reach the server. Check that pc_ticketing is running, then try again.";
+    : "Cannot reach the server. Check that pc-master is running, then try again.";
   const checked = new Date();
   $("connection-checked").dateTime = checked.toISOString();
   $("connection-checked").textContent = checked.toLocaleString();

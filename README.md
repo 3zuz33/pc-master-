@@ -7,7 +7,7 @@ libsodium. The browser interface uses HTML, CSS, and JavaScript.
 
 Open PowerShell in the project folder and run:
 
-    .\build\Release\pc_ticketing.exe
+    .\build\Release\pc-master.exe
 
 Open http://127.0.0.1:18080 and keep the program running.
 On the first start, use the password in data/first-login.txt, then choose a
@@ -55,20 +55,20 @@ Linux instructions are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 | Environment variable | Default |
 | --- | --- |
-| BENCH_DATA_DIR | data |
-| BENCH_PUBLIC_DIR | public |
-| BENCH_PORT | 18080 |
-| BENCH_ORIGIN | http://127.0.0.1:18080 |
+| PC_MASTER_DATA_DIR | data |
+| PC_MASTER_PUBLIC_DIR | public |
+| PC_MASTER_PORT | 18080 |
+| PC_MASTER_ORIGIN | http://127.0.0.1:18080 |
 
-Relative folders are resolved from the working directory. Set BENCH_DATA_DIR to
+Relative folders are resolved from the working directory. Set PC_MASTER_DATA_DIR to
 the same location every time you start the app. Remote access uses a local
-HTTPS proxy with BENCH_ORIGIN set to its address.
+HTTPS proxy with PC_MASTER_ORIGIN set to its address.
 
 ## Backups
 
 Use Back up now, or run:
 
-    .\build\Release\pc_ticketing.exe --backup
+    .\build\Release\pc-master.exe --backup
 
 Backups are saved in data/backups. The newest 30 ordinary backups are kept.
 Copy important backups to another drive. Before restoring one, stop the app and

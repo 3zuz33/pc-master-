@@ -5,12 +5,12 @@ const assert = require("node:assert/strict"),
 const { DatabaseSync } = require("node:sqlite"),
   { spawnSync } = require("node:child_process");
 const root = path.resolve(__dirname, ".."),
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "bench-profit-"));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "pc-master-profit-"));
 const exe =
-  process.argv[2] || path.join(root, "build/Release/pc_ticketing.exe");
+  process.argv[2] || path.join(root, "build/Release/pc-master.exe");
 const check = (directory) => {
   const run = spawnSync(exe, ["--check"], {
-    env: { ...process.env, BENCH_DATA_DIR: directory },
+    env: { ...process.env, PC_MASTER_DATA_DIR: directory },
     encoding: "utf8",
   });
   assert.equal(run.status, 0, run.stderr);

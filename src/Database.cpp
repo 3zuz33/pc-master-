@@ -433,9 +433,9 @@ CREATE TABLE supplies (
             rollbackIfActive(db_);
             throw;
         }
-        if (sqlite3_create_function(db_, "bench_text", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC,
+        if (sqlite3_create_function(db_, "pc_master_text", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC,
                                     nullptr, searchFunction, nullptr, nullptr) != SQLITE_OK ||
-            sqlite3_create_function(db_, "bench_phone", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, this,
+            sqlite3_create_function(db_, "pc_master_phone", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, this,
                                     searchFunction, nullptr, nullptr) != SQLITE_OK) {
             throw std::runtime_error("Search initialization failed.");
         }
@@ -477,10 +477,10 @@ std::vector<Ticket> Database::searchTickets(const std::string& query, bool delet
     auto normalized = Text::search(query), phone = Text::phone(query);
     std::string sql = "SELECT " + ticketColumns + " FROM tickets WHERE deleted_at IS " +
                       (deleted ? "NOT NULL" : "NULL") +
-                      " AND (instr(CAST(id AS TEXT),?)>0 OR instr(bench_text(customer),?)>0 OR "
-                      "instr(bench_text(phone),?)>0 OR instr(bench_text(device||' '||cpu||' "
+                      " AND (instr(CAST(id AS TEXT),?)>0 OR instr(pc_master_text(customer),?)>0 OR "
+                      "instr(pc_master_text(phone),?)>0 OR instr(pc_master_text(device||' '||cpu||' "
                       "'||gpu||' '||ram||' '||board),?)>0 OR (?!='' AND "
-                      "instr(bench_phone(phone),?)>0)) ORDER BY CASE priority WHEN 'Urgent' THEN 0 "
+                      "instr(pc_master_phone(phone),?)>0)) ORDER BY CASE priority WHEN 'Urgent' THEN 0 "
                       "WHEN 'Normal' THEN 1 ELSE 2 END, created ASC, id ASC";
     Statement s(db_, sql.c_str());
     for (int n = 1; n <= 4; n++) {

@@ -39,7 +39,7 @@ crow::response ok() {
     return json(std::move(j));
 }
 crow::response serveFile(const char* name, const char* contentType) {
-    const char* configured = std::getenv("BENCH_PUBLIC_DIR");
+    const char* configured = std::getenv("PC_MASTER_PUBLIC_DIR");
     std::filesystem::path directory = configured ? configured : "public";
     std::ifstream file(directory / name, std::ios::binary);
     if (!file) {
@@ -65,7 +65,7 @@ WebServer::WebServer(Database& db, const std::filesystem::path& dir, int port,
     : db_(db), directory_(dir), origin_(origin), port_(port) {
     std::smatch authority;
     if (!std::regex_match(origin_, authority, std::regex(R"(^https?://([^/?#@]+)$)"))) {
-        throw std::invalid_argument("BENCH_ORIGIN must be an http(s) origin without a path.");
+        throw std::invalid_argument("PC_MASTER_ORIGIN must be an http(s) origin without a path.");
     }
     auto host = authority[1].str();
     std::transform(host.begin(), host.end(), host.begin(),
@@ -90,8 +90,8 @@ std::string WebServer::cookie(const crow::request& r) const {
     std::string item;
     while (std::getline(input, item, ';')) {
         auto begin = item.find_first_not_of(" \t");
-        if (begin != std::string::npos && item.compare(begin, 14, "bench_session=") == 0) {
-            return item.substr(begin + 14);
+        if (begin != std::string::npos && item.compare(begin, 18, "pc_master_session=") == 0) {
+            return item.substr(begin + 18);
         }
     }
     return "";
@@ -122,7 +122,7 @@ crow::response WebServer::api(const crow::request& r, const std::string& path) {
         if (r.body.size() > 131072) {
             response = error(413, "Request is too large.");
         } else if (r.method != crow::HTTPMethod::GET &&
-                   (r.get_header_value("X-Bench-Request") != "1" ||
+                   (r.get_header_value("X-PC-Master-Request") != "1" ||
                     (!requestOrigin.empty() && requestOrigin != origin_ && !localAlias))) {
             response = error(403, "Request origin is not allowed.");
         } else {
@@ -164,7 +164,7 @@ crow::response WebServer::dispatch(const crow::request& r, const std::string& pa
         auto response = ok();
         response.set_header(
             "Set-Cookie",
-            std::string("bench_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0") +
+            std::string("pc_master_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0") +
                 (origin_.rfind("https://", 0) == 0 ? "; Secure" : ""));
         return response;
     }
@@ -407,7 +407,7 @@ crow::response WebServer::login(const crow::request& r, std::unique_lock<std::mu
     crow::json::wvalue result;
     result["change_required"] = db_.getSetting("password_change_required") == "1";
     auto response = json(std::move(result));
-    response.set_header("Set-Cookie", "bench_session=" + token +
+    response.set_header("Set-Cookie", "pc_master_session=" + token +
                                           "; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800" +
                                           (origin_.rfind("https://", 0) == 0 ? "; Secure" : ""));
     return response;

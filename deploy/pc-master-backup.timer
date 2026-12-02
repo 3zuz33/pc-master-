@@ -1,11 +1,11 @@
 [Unit]
-Description=Daily Bench database backup
+Description=Daily PC MASTER database backup
 
 [Timer]
 OnCalendar=*-*-* 02:00:00
 Persistent=true
 RandomizedDelaySec=300
-Unit=bench-backup.service
+Unit=pc-master-backup.service
 
 [Install]
 WantedBy=timers.target

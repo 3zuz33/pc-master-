@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up PC MASTER SQLite database
+
+[Service]
+Type=oneshot
+User=pc-master
+Group=pc-master
+EnvironmentFile=/etc/pc-master.env
+ExecStart=/opt/pc-master/bin/pc-master --backup
+UMask=0077
