@@ -5,7 +5,6 @@ const statuses = ["Under work", "Waiting for parts", "Done", "Delivered"];
 let tickets = [],
   selectedId = null,
   selectedRevision = null,
-  passwordRequired = false,
   searchVersion = 0;
 let checking = false,
   nextCheck;
@@ -89,25 +88,15 @@ async function busy(button, action, errorTarget = "app-message") {
     button.disabled = false;
   }
 }
-function passwordDialog(required) {
-  passwordRequired = required;
-  $("password-title").textContent = required
-    ? "Set your own password"
-    : "Change password";
-  $("close-password").hidden = required;
+function passwordDialog() {
   $("password-error").textContent = "";
   $("password-form").reset();
   if (!$("password-dialog").open) $("password-dialog").showModal();
 }
-async function enterWorkshop(session) {
+async function enterWorkshop() {
   $("login-view").hidden = true;
   $("workshop").hidden = false;
   $("login-form").reset();
-  if (session.change_required) {
-    passwordDialog(true);
-    return;
-  }
-  passwordRequired = false;
   await Promise.all([refresh(), refreshSupplies()]);
 }
 async function refresh() {
@@ -320,25 +309,22 @@ $("login-form").addEventListener("submit", (event) => {
   $("login-error").textContent = "";
   busy(
     event.submitter,
-    async () =>
-      enterWorkshop(
-        await api("login", "POST", { password: $("login-password").value }),
-      ),
+    async () => {
+      await api("login", "POST", { password: $("login-password").value });
+      await enterWorkshop();
+    },
     "login-error",
   );
-});
-$("password-dialog").addEventListener("cancel", (event) => {
-  if (passwordRequired) event.preventDefault();
 });
 $("close-password").addEventListener("click", () =>
   $("password-dialog").close(),
 );
-$("change-password").addEventListener("click", () => passwordDialog(false));
+$("change-password").addEventListener("click", passwordDialog);
 $("password-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   if (form.elements.password.value !== form.elements.confirm.value) {
-    $("password-error").textContent = "Passwords do not match.";
+    $("password-error").textContent = "PINs do not match.";
     return;
   }
   busy(
@@ -348,8 +334,7 @@ $("password-form").addEventListener("submit", (event) => {
         current: form.elements.current.value,
         password: form.elements.password.value,
       });
-      passwordRequired = false;
-      showLogin("Password changed. Sign in with your new password.");
+      showLogin("PIN changed. Sign in with your new PIN.");
     },
     "password-error",
   );

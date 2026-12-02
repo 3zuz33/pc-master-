@@ -1,8 +1,8 @@
 #pragma once
 #include "Ticket.h"
+#include <filesystem>
 #include <sqlite3.h>
 #include <vector>
-#include <filesystem>
 class Conflict : public std::runtime_error {
   public:
     using std::runtime_error::runtime_error;
@@ -35,6 +35,6 @@ class Database {
     void updateSupplyRemaining(int id, int remaining);
     std::string getSetting(const std::string&);
     void setSetting(const std::string&, const std::string&);
-    void setPassword(const std::string& hash, bool changeRequired);
+    void setPin(const std::string& pin);
     static std::string backup(const std::filesystem::path& directory);
 };

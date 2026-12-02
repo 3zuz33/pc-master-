@@ -1,45 +1,62 @@
 #include "WebServer.h"
-#include <sodium.h>
-#include <iostream>
 #include <cstdlib>
-#ifndef _WIN32
+#include <iostream>
+#include <sodium.h>
 #include <sys/stat.h>
-#endif
+#include <termios.h>
+#include <unistd.h>
+
+std::string readPin() {
+    termios original{};
+    const bool terminal = isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &original) == 0;
+    if (terminal) {
+        auto hidden = original;
+        hidden.c_lflag &= ~ECHO;
+        tcsetattr(STDIN_FILENO, TCSANOW, &hidden);
+    }
+    std::cout << "New six-digit PIN: " << std::flush;
+    std::string pin;
+    std::getline(std::cin, pin);
+    if (terminal) {
+        tcsetattr(STDIN_FILENO, TCSANOW, &original);
+    }
+    std::cout << '\n';
+    return pin;
+}
+
 int main(int argc, char** argv) {
     try {
-#ifndef _WIN32
         umask(0077);
-#endif
         if (sodium_init() < 0) {
             throw std::runtime_error("Cryptography initialization failed.");
         }
         const char* configured = std::getenv("PC_MASTER_DATA_DIR");
-        auto directory = std::filesystem::absolute(configured ? std::filesystem::path(configured)
-                                                              : std::filesystem::path("data"));
-        if (argc == 2 && std::string(argv[1]) == "--backup") {
+        auto directory = std::filesystem::absolute(configured ? configured : "data");
+        const std::string command = argc == 2 ? argv[1] : "";
+        if (argc > 2 || (argc == 2 && command != "--set-pin" && command != "--backup")) {
+            throw std::invalid_argument("Usage: pc-master [--set-pin | --backup]");
+        }
+        if (command == "--backup") {
             std::cout << Database::backup(directory) << '\n';
             return 0;
         }
-        bool check = argc == 2 && std::string(argv[1]) == "--check";
-        const char* configuredPublic = std::getenv("PC_MASTER_PUBLIC_DIR");
-        if (!check && !std::filesystem::exists(
-                          std::filesystem::path(configuredPublic ? configuredPublic : "public") /
-                          "index.html")) {
-            throw std::runtime_error(
-                "Public files not found. Start from the project/install folder or set "
-                "PC_MASTER_PUBLIC_DIR and PC_MASTER_DATA_DIR.");
-        }
-        if (!std::filesystem::exists(directory / "tickets.db")) {
-            std::cerr << "WARNING: Creating a NEW database at "
-                      << (directory / "tickets.db").string()
-                      << "\nIf you expected existing tickets, stop and set PC_MASTER_DATA_DIR to their "
-                         "original "
-                         "location.\n";
-        }
         Database database(directory);
-        if (check) {
-            std::cout << "Database schema ready.\n";
+        if (command == "--set-pin") {
+            auto pin = readPin();
+            database.setPin(pin);
+            sodium_memzero(pin.data(), pin.size());
+            std::cout << "PIN saved. Restart PC MASTER if it is already running.\n";
             return 0;
+        }
+        if (database.getSetting("password_hash").empty()) {
+            throw std::runtime_error("Set your PIN first: ./build/pc-master --set-pin");
+        }
+        const char* configuredPublic = std::getenv("PC_MASTER_PUBLIC_DIR");
+        if (!std::filesystem::exists(
+                std::filesystem::path(configuredPublic ? configuredPublic : "public") /
+                "index.html")) {
+            throw std::runtime_error("Public files not found. Start from the project "
+                                     "folder or set PC_MASTER_PUBLIC_DIR.");
         }
         int port = 18080;
         if (const char* value = std::getenv("PC_MASTER_PORT")) {
@@ -58,10 +75,6 @@ int main(int argc, char** argv) {
                                  : "http://127.0.0.1:" + std::to_string(port);
         WebServer server(database, directory, port, origin);
         std::cout << "PC MASTER: " << origin << "\nData: " << directory.string() << '\n';
-        if (std::filesystem::exists(directory / "first-login.txt")) {
-            std::cout << "First login password file: " << (directory / "first-login.txt").string()
-                      << '\n';
-        }
         server.run();
     } catch (const std::exception& e) {
         std::cerr << "Startup failed: " << e.what() << '\n';

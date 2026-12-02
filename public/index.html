@@ -11,16 +11,16 @@
 <body>
 <section id="login-view" class="login-view">
   <div class="login-card"><a class="brand" href="/">PC MASTER</a>
-    <h1>Your workshop, privately.</h1><p>Sign in with your administrator password.</p>
-    <noscript><p>JavaScript is required to sign in and manage tickets.</p></noscript><form id="login-form"><label>Password<input id="login-password" type="password" autocomplete="current-password" data-max-codepoints="256" required></label>
+    <h1>Your workshop, privately.</h1><p>Sign in with your six-digit PIN.</p>
+    <noscript><p>JavaScript is required to sign in and manage tickets.</p></noscript><form id="login-form"><label>PIN<input id="login-password" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label>
     <p id="login-error" class="form-error" role="alert"></p><button class="button" type="submit">Sign in</button></form>
-    <details><summary>First time signing in?</summary><p>Your server prints the location of <code>first-login.txt</code> at startup. Open that file on the server, copy the password, and sign in. You must choose your own password before using tickets.</p></details>
+
   </div>
 </section>
 <div id="workshop" hidden>
 <a class="skip" href="#overview">Skip to dashboard</a>
 <aside class="sidebar">
-  <a class="brand" href="#overview" aria-label="pc master home">pc master</a>
+  <a class="brand" href="#overview" aria-label="PC MASTER home">PC MASTER</a>
   <p class="sidebar-label">YOUR WORKSPACE</p>
   <nav aria-label="Main navigation">
     <a href="#overview"><span aria-hidden="true">▦</span> Overview <span class="nav-arrow" aria-hidden="true">↗</span></a>
@@ -68,7 +68,7 @@
     <button class="button" id="check-connection" type="button">Check connection</button>
   </section>
   <noscript><p class="connection-warning">Enable JavaScript to check the server connection. The status badge cannot update without it.</p></noscript>
-  <section class="panel settings-panel"><div><h2>Workshop administration</h2><p class="muted">Backups stay on this server. Copy them to a separate drive for disaster recovery.</p></div><div class="admin-actions"><button id="backup-now" class="secondary" type="button">Back up now</button><button id="change-password" class="secondary" type="button">Change password</button><button id="logout" class="secondary" type="button">Sign out</button></div></section>
+  <section class="panel settings-panel"><div><h2>Workshop administration</h2><p class="muted">Backups stay on this server. Copy them to a separate drive for disaster recovery.</p></div><div class="admin-actions"><button id="backup-now" class="secondary" type="button">Back up now</button><button id="change-password" class="secondary" type="button">Change PIN</button><button id="logout" class="secondary" type="button">Sign out</button></div></section>
   <footer><span><b>PC MASTER</b> A calmer workspace for better repairs.</span><span>Built for your workbench.</span></footer>
 </main></div>
 <dialog id="ticket-dialog" aria-labelledby="ticket-title">
@@ -118,12 +118,12 @@
   </form>
 </dialog>
 <dialog id="password-dialog" aria-labelledby="password-title"><form id="password-form">
-  <div class="dialog-heading"><h2 id="password-title">Choose your password</h2><button type="button" id="close-password" class="secondary" aria-label="Close password settings">×</button></div>
-  <p>Enter exactly six digits (0-9). Changing your password signs out all sessions.</p>
-  <label>Current password<input name="current" type="password" required data-max-codepoints="256" autocomplete="current-password"></label>
-  <label>New password<input name="password" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
-  <label>Confirm new password<input name="confirm" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
-  <p id="password-error" class="form-error" role="alert"></p><button type="submit" class="button">Change password</button>
+  <div class="dialog-heading"><h2 id="password-title">Change PIN</h2><button type="button" id="close-password" class="secondary" aria-label="Close PIN settings">×</button></div>
+  <p>Enter exactly six digits (0-9). Changing your PIN signs out all sessions.</p>
+  <label>Current PIN<input name="current" type="password" required data-max-codepoints="256" autocomplete="current-password"></label>
+  <label>New PIN<input name="password" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
+  <label>Confirm new PIN<input name="confirm" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
+  <p id="password-error" class="form-error" role="alert"></p><button type="submit" class="button">Change PIN</button>
 </form></dialog>
 </body>
 </html>
