@@ -8,3 +8,7 @@ backups/
 *.db
 *.db-*
 first-login.txt
+
+first-login.pending
+backup.lock
+*.partial

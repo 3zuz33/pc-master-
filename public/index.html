@@ -12,9 +12,9 @@
 <section id="login-view" class="login-view">
   <div class="login-card"><a class="brand" href="/"><span class="brandmark">b.</span> bench</a>
     <h1>Your workshop, privately.</h1><p>Sign in with your administrator password.</p>
-    <noscript><p>JavaScript is required to sign in and manage tickets.</p></noscript><form id="login-form"><label>Password<input id="login-password" type="password" autocomplete="current-password" maxlength="256" required></label>
+    <noscript><p>JavaScript is required to sign in and manage tickets.</p></noscript><form id="login-form"><label>Password<input id="login-password" type="password" autocomplete="current-password" data-max-codepoints="256" required></label>
     <p id="login-error" class="form-error" role="alert"></p><button class="button" type="submit">Sign in</button></form>
-    <details><summary>First time signing in?</summary><p>Your server created a random initial password in <code>data/first-login.txt</code>. Open that file on the server, copy the password, and sign in. You must choose your own password before using tickets.</p></details>
+    <details><summary>First time signing in?</summary><p>Your server prints the location of <code>first-login.txt</code> at startup. Open that file on the server, copy the password, and sign in. You must choose your own password before using tickets.</p></details>
   </div>
 </section>
 <div id="workshop" hidden>
@@ -25,6 +25,7 @@
   <nav aria-label="Main navigation">
     <a href="#overview"><span aria-hidden="true">▦</span> Overview <span class="nav-arrow" aria-hidden="true">↗</span></a>
     <a href="#tickets"><span aria-hidden="true">▤</span> Repair tickets</a>
+    <a href="#supplies"><span aria-hidden="true">▧</span> Supplies</a>
     <a href="#workflow"><span aria-hidden="true">⇄</span> Repair workflow</a>
   </nav>
   <div class="sidebar-bottom"><span class="status-dot"></span> Local workspace<p>PC Repair Ticketing System<br>C++ · Crow</p><div class="profile"><span class="avatar">WS</span><div>Your workshop<small>Administrator</small></div></div></div>
@@ -34,7 +35,7 @@
   <section id="overview" class="page-heading"><h1>PC MASTER</h1></section>
   <section class="ticket-toolbar" aria-label="Ticket actions">
     <button class="button" id="create-ticket" type="button">Create ticket <span aria-hidden="true">＋</span></button>
-    <form id="search-form" class="search-bar"><label class="search-label" for="search">Search for a ticket</label><input id="search" placeholder="Search tickets by ID, customer, phone, or device" maxlength="200" type="search"><button class="button" type="submit">Search</button><button type="button" id="clear-search" class="secondary">Clear</button></form>
+    <form id="search-form" class="search-bar"><label class="search-label" for="search">Search for a ticket</label><input id="search" placeholder="Search tickets by ID, customer, phone, or device" data-max-codepoints="200" type="search"><button class="button" type="submit">Search</button><button type="button" id="clear-search" class="secondary">Clear</button></form>
   </section>
   <div class="section-heading"><h2>Workshop at a glance</h2><span class="muted">Done includes delivered repairs</span></div>
   <section class="stats" aria-label="Workshop statistics">
@@ -45,9 +46,21 @@
   </section>
   <p id="app-message" role="status" class="app-message"></p><section id="tickets" class="tickets panel">
     <div class="section-heading"><div><h2>Repair tickets</h2><p class="muted">A home for every device that comes through your door.</p></div><span class="tag">LIVE DATABASE</span></div>
-    <div class="ticket-filters"><label for="status-filter" class="sr-only">Filter by status</label><select id="status-filter"><option value="">All statuses</option></select></div>
-    <div class="table-wrap"><table><thead><tr><th>TICKET</th><th>CUSTOMER</th><th>DEVICE / PROBLEM</th><th>STATUS</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody id="ticket-rows"></tbody></table></div>
+    <div class="ticket-filters"><label for="ticket-view" class="sr-only">Ticket view</label><select id="ticket-view"><option value="active">Current tickets</option><option value="deleted">Deleted tickets</option></select> <label for="status-filter" class="sr-only">Filter by status</label><select id="status-filter"><option value="">All statuses</option></select></div>
+    <div class="table-wrap"><table><thead><tr><th>TICKET</th><th>CUSTOMER</th><th>DEVICE SPECS / PROBLEM</th><th>STATUS</th><th>PRIORITY</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody id="ticket-rows"></tbody></table></div>
     <p class="list-count" id="list-count"></p>
+  </section>
+  <section id="supplies" class="panel" aria-labelledby="supplies-heading">
+    <div class="section-heading">
+      <h2 id="supplies-heading">Supplies</h2>
+      <button id="add-supply" type="button" class="button">Add supply</button>
+    </div>
+    <div class="supplies-grid">
+      <section><h3 class="supply-heading">Cooling</h3><ul id="supplies-cooling"></ul></section>
+      <section><h3 class="supply-heading">Cleaning</h3><ul id="supplies-cleaning"></ul></section>
+      <section><h3 class="supply-heading">Test Spares</h3><ul id="supplies-spares"></ul></section>
+    </div>
+    <p id="supply-message" class="supply-message" role="status"></p>
   </section>
   <section id="workflow" class="panel workflow"><div class="section-heading"><div><div class="eyebrow">FROM DROP-OFF TO PICKUP</div><h2>The repair pipeline</h2></div><span class="muted">4 stages · one clear process</span></div><ol><li><span>01</span><h3>Under work</h3><p>Diagnosis and repair</p></li><li><span>02</span><h3>Waiting for parts</h3><p>Parts on the way</p></li><li><span>03</span><h3>Done</h3><p>Ready for pickup</p></li><li><span>04</span><h3>Delivered</h3><p>Returned to the customer</p></li></ol></section>
   <section class="panel connection" aria-labelledby="connection-heading">
@@ -62,26 +75,54 @@
   <form id="ticket-form">
     <div class="dialog-heading"><h2 id="ticket-title">Create ticket</h2><button type="button" class="secondary" id="close-ticket" aria-label="Close ticket">×</button></div>
     <p class="muted" id="ticket-dates"></p><div class="form-grid">
-      <label>Customer name<input name="customer" required maxlength="120" autocomplete="name"></label>
-      <label>Phone number<input name="phone" required maxlength="40" autocomplete="tel"></label>
-      <label class="wide">Device model<input name="device" required maxlength="160"></label>
-      <label class="wide">Problem description<textarea name="problem" required maxlength="5000" rows="3"></textarea></label>
+      <label>Customer name<input name="customer" required data-max-codepoints="120" autocomplete="name"></label>
+      <label>Phone number<input name="phone" required data-max-codepoints="40" autocomplete="tel"></label>
+      <label>CPU<input name="cpu" data-max-codepoints="120"></label>
+      <label>GPU<input name="gpu" data-max-codepoints="120"></label>
+      <label>RAM<input name="ram" data-max-codepoints="120"></label>
+      <label>Motherboard<input name="board" data-max-codepoints="120"></label>
+      <label class="wide">Problem description<textarea name="problem" required data-max-codepoints="5000" rows="3"></textarea></label>
+      <label>Priority<select name="priority">
+        <option>Urgent</option><option selected>Normal</option><option>Low</option>
+      </select></label>
       <label>Status<select name="status" id="ticket-status"></select></label>
       <div class="status-action"><button type="button" id="save-status" class="secondary">Update status only</button></div>
       <label>Repair cost<input name="repair_cost" type="number" step="0.01" min="0" max="10000000" inputmode="decimal"></label>
       <label>Charge price<input name="charge_price" type="number" step="0.01" min="0" max="10000000" inputmode="decimal"></label>
-      <label class="wide">Technician notes<textarea name="notes" maxlength="10000" rows="4"></textarea></label>
     </div><p class="muted">Amounts use your shop's single currency. Repair cost is your expense; charge price is what the customer pays. Leave unknown amounts blank.</p>
     <p id="ticket-error" class="form-error" role="alert"></p>
     <div class="dialog-actions"><button type="button" id="delete-ticket" class="danger">Delete ticket</button><button type="submit" class="button">Save ticket</button></div>
   </form>
 </dialog>
+<dialog id="supply-dialog" aria-labelledby="supply-title">
+  <form id="supply-form">
+    <div class="dialog-heading">
+      <h2 id="supply-title">Add supply</h2>
+      <button id="close-supply" type="button" class="secondary" aria-label="Close supply form">×</button>
+    </div>
+    <div class="form-grid">
+      <label class="wide">Item name<input name="name" data-max-codepoints="120" required></label>
+      <label>Category<select name="category" required>
+        <option>Cooling</option><option>Cleaning</option><option>Test Spares</option>
+      </select></label>
+      <label>Price (SAR)<input name="price" type="number" min="0" max="10000000" step="0.01" required></label>
+      <label class="wide supply-toggle"><input id="track-supply" type="checkbox"> Track how much is left</label>
+      <div class="wide" id="supply-range" hidden>
+        <label for="supply-remaining">Amount left</label>
+        <input id="supply-remaining" type="range" min="0" max="100" step="1" value="100" disabled>
+        <output id="supply-percent" for="supply-remaining">100%</output>
+      </div>
+    </div>
+    <p id="supply-error" class="form-error" role="alert"></p>
+    <div class="dialog-actions"><button type="submit" class="button">Save supply</button></div>
+  </form>
+</dialog>
 <dialog id="password-dialog" aria-labelledby="password-title"><form id="password-form">
   <div class="dialog-heading"><h2 id="password-title">Choose your password</h2><button type="button" id="close-password" class="secondary" aria-label="Close password settings">×</button></div>
-  <p>Use at least 12 characters. Changing your password signs out all sessions.</p>
-  <label>Current password<input name="current" type="password" required maxlength="256" autocomplete="current-password"></label>
-  <label>New password<input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
-  <label>Confirm new password<input name="confirm" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+  <p>Enter exactly six digits (0-9). Changing your password signs out all sessions.</p>
+  <label>Current password<input name="current" type="password" required data-max-codepoints="256" autocomplete="current-password"></label>
+  <label>New password<input name="password" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
+  <label>Confirm new password<input name="confirm" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
   <p id="password-error" class="form-error" role="alert"></p><button type="submit" class="button">Change password</button>
 </form></dialog>
 </body>

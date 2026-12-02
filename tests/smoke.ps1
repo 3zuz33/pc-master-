@@ -1,7 +1,7 @@
 param([string]$BaseUrl = 'http://127.0.0.1:18080')
 $ErrorActionPreference = 'Stop'
 $page = Invoke-WebRequest "$BaseUrl/" -UseBasicParsing
-if ($page.StatusCode -ne 200 -or $page.Headers['Content-Type'] -notmatch 'text/html' -or $page.Content -notmatch 'Good work starts here') { throw 'Dashboard response failed.' }
+if ($page.StatusCode -ne 200 -or $page.Headers['Content-Type'] -notmatch 'text/html' -or $page.Content -notmatch 'PC MASTER') { throw 'Dashboard response failed.' }
 $css = Invoke-WebRequest "$BaseUrl/style.css" -UseBasicParsing
 if ($css.StatusCode -ne 200 -or $css.Headers['Content-Type'] -notmatch 'text/css') { throw 'Stylesheet response failed.' }
 foreach ($path in @('/missing', '/src/main.cpp', '/data/tickets.db')) {
