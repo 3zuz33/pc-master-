@@ -1,7 +1,18 @@
 # Run PC MASTER on Ubuntu
 
-Build the app using [README.md](../README.md).
-Run these commands from the project folder.
+Run these commands from the project folder on Ubuntu.
+
+## Build
+
+```sh
+sudo apt update
+sudo apt install build-essential cmake ninja-build git libasio-dev libsqlite3-dev libsodium-dev pkg-config nodejs
+cmake -S . -B build -G Ninja
+cmake --build build --parallel 2
+ctest --test-dir build --output-on-failure
+```
+
+CMake downloads the pinned Crow source during the first build.
 
 ## Install
 
