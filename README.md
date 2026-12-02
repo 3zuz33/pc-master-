@@ -1,57 +1,57 @@
 # PC MASTER
 
-A PC repair tracker for one owner. The backend uses C++17, Crow, SQLite, and
-libsodium. The browser interface uses HTML, CSS, and JavaScript.
+A PC repair tracker for one owner. It runs on Ubuntu and opens in a browser.
+The backend uses C++17, Crow, SQLite, and libsodium. The interface uses HTML,
+CSS, and JavaScript.
 
-## Run on Windows
+## Build and run
 
-Open PowerShell in the project folder and run:
+From the project folder on Ubuntu:
 
-    .\build\Release\pc-master.exe
+```sh
+sudo apt update
+sudo apt install build-essential cmake ninja-build git libasio-dev \
+  libsqlite3-dev libsodium-dev pkg-config nodejs
+cmake -S . -B build -G Ninja
+cmake --build build --parallel 2
+./build/pc-master --set-pin
+./build/pc-master
+```
 
-Open http://127.0.0.1:18080 and keep the program running.
-On the first start, use the password in data/first-login.txt, then choose a
-six-digit PIN. Restarting signs you out but keeps your PIN.
+CMake downloads the pinned Crow 1.3.5 source during the first build.
+Choose a six-digit PIN, then open http://127.0.0.1:18080.
+The PIN is stored as a hash in the database and survives restarts.
+To reset it, stop the app, run `./build/pc-master --set-pin`, and restart.
 
-## Use
+## Features
 
-- Create a ticket with customer details, a problem, and optional PC specs.
-- Choose Urgent, Normal, or Low. Older tickets come first within each priority.
-- Move repairs through Under work, Waiting for parts, Done, and Delivered.
-- Record repair cost and charge price. Leave unknown amounts blank.
-- Search by ticket number, customer, phone, or specs.
-- Deleted tickets can be restored from the Deleted tickets view.
-- Add supplies under Cooling, Cleaning, or Test Spares. The inline slider saves
-  the percentage left when you release it.
+- Customer details, repair problems, and CPU, GPU, RAM, and board specs.
+- Urgent, Normal, and Low priority, with older tickets first.
+- Under work, Waiting for parts, Done, and Delivered statuses.
+- Repair costs and customer charges in SAR.
+- Search by ticket number, customer, phone number, or specs.
+- Deleted tickets that can be restored.
+- Cooling, Cleaning, and Test Spares supplies with an amount-left slider.
 
-Recorded revenue adds the charges for finished repairs. Monthly profit subtracts
-repair costs for repairs completed that month, using Riyadh time. Missing prices
-and completion dates are reported separately.
+Revenue totals the recorded charges for finished tickets. Monthly profit
+subtracts repair costs for repairs completed that month, using Riyadh time.
+Missing prices and completion dates are shown separately.
 
-## Build
-
-Install Visual Studio's C++ tools, CMake, Git, and vcpkg. Set VCPKG_ROOT to your
-vcpkg folder, then run from Developer PowerShell:
-
-    cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
-    cmake --build build --config Release
-
-Stop the app before replacing its executable. Keep the supplied DLLs beside it.
-Linux instructions are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-
-## Files and settings
+## Files
 
 | Path | Purpose |
 | --- | --- |
-| src/main.cpp | Starts the program and reads settings |
-| src/WebServer.cpp | Handles browser requests and login |
-| src/Database.cpp | Reads and saves tickets, supplies, and backups |
-| src/Ticket.h | Ticket fields and input checks |
-| src/JsonFields.h, src/Text.h | Text, money, and search helpers |
-| src/LocalFiles.h | File permissions and backup locking |
-| public/ | Website pages, scripts, styles, and font |
-| data/tickets.db | Saved records and login settings |
-| deploy/ | Linux service files |
+| src/main.cpp | Startup and PIN setup |
+| src/WebServer.cpp | Login and browser requests |
+| src/Database.cpp | Records, statistics, and backups |
+| src/Ticket.h | Ticket fields and validation |
+| src/JsonFields.h, src/Text.h | Input and search helpers |
+| src/LocalFiles.h | Backup lock |
+| public/ | Browser interface |
+| data/tickets.db | Records and login settings |
+| deploy/ | Ubuntu service configuration |
+
+## Settings
 
 | Environment variable | Default |
 | --- | --- |
@@ -60,33 +60,24 @@ Linux instructions are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 | PC_MASTER_PORT | 18080 |
 | PC_MASTER_ORIGIN | http://127.0.0.1:18080 |
 
-Relative folders are resolved from the working directory. Set PC_MASTER_DATA_DIR to
-the same location every time you start the app. Remote access uses a local
-HTTPS proxy with PC_MASTER_ORIGIN set to its address.
+Relative paths start from the working directory. Always use the same data
+folder. Existing files with the current layout still work. Older layouts are
+not upgraded automatically; startup stops if required columns are missing.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the server setup.
 
 ## Backups
 
-Use Back up now, or run:
-
-    .\build\Release\pc-master.exe --backup
-
-Backups are saved in data/backups. The newest 30 ordinary backups are kept.
-Copy important backups to another drive. Before restoring one, stop the app and
-move the current database, WAL, and SHM files together into a recovery folder.
-Copy the backup into data as tickets.db and start the app again. Use the PIN
-that was saved in that backup.
-
-The database is at schema version 5. Older files are backed up before upgrading.
-Keep data/, backups, and login files out of Git.
+Use **Back up now** or run `./build/pc-master --backup`.
+The newest 30 backups stay in `data/backups`. Copy important backups to
+another drive. Keep data and backups out of Git.
 
 ## Tests
 
-Node.js 24 or newer is needed for tests:
+```sh
+ctest --test-dir build --output-on-failure
+```
 
-    ctest --test-dir build -C Release --output-on-failure
-
-The three checks cover the main workflow, frontend controls, and migrations with
-profit calculations. They use temporary data. The API test uses port 18089.
-
-The app stores one shop's records and uses one administrator account. There is
-no payment processing or password-reset screen.
+Tests use temporary data and cover login, tickets, Arabic search, priority,
+profit, supply sliders, restore, backups, and PIN persistence.
+Node.js 18 or newer is required when tests are enabled.
+To build without tests, configure with `-DBUILD_TESTING=OFF`.
