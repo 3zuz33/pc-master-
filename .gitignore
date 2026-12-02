@@ -1,0 +1,10 @@
+build/
+build-*/
+vcpkg_installed/
+.vs/
+.env
+data/
+backups/
+*.db
+*.db-*
+first-login.txt

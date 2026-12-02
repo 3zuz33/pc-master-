@@ -1,0 +1,24 @@
+[Unit]
+Description=Bench PC repair ticketing
+After=network.target
+
+[Service]
+Type=simple
+User=bench
+Group=bench
+WorkingDirectory=/opt/bench
+EnvironmentFile=/etc/bench.env
+ExecStart=/opt/bench/bin/pc_ticketing
+Restart=on-failure
+RestartSec=3
+StateDirectory=bench
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/bench
+
+[Install]
+WantedBy=multi-user.target
