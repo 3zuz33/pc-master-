@@ -275,7 +275,7 @@ crow::response WebServer::handleTickets(const crow::request& r, const std::strin
             throw std::invalid_argument("A ticket revision is required. Reload this ticket.");
         }
         double value = j["revision"].d();
-        // The browser must be able to send the exact revision back as a JavaScript number.
+        // largest safe integer in javascript
         constexpr double maxSafeRevision = 9007199254740991.0;
         if (!std::isfinite(value) || value < 1 || value > maxSafeRevision ||
             std::floor(value) != value) {
@@ -312,7 +312,7 @@ void WebServer::run() {
 crow::response WebServer::login(const crow::request& r) {
     auto now = std::chrono::steady_clock::now();
     std::string ip = r.remote_ip_address;
-    // Same-host Tailscale Serve replaces this header with the client's address.
+    // client ip set by tailscale serve on this machine
     if (trustTailscaleServe_ && ip == "127.0.0.1") {
         asio::error_code parseError;
         const auto forwarded = asio::ip::make_address(r.get_header_value("X-Forwarded-For"),
