@@ -31,4 +31,4 @@ inline long long money(const crow::json::rvalue& j, const char* key) {
     }
     return static_cast<long long>(std::llround(v * 100));
 }
-} // namespace Input
+}

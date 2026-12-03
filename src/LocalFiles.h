@@ -5,7 +5,7 @@
 #include <sys/file.h>
 #include <unistd.h>
 
-// The OS releases this lock when the backup process exits.
+// the os releases the lock when the backup process exits
 class BackupLock {
     int file_ = -1;
 

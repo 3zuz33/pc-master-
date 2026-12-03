@@ -297,7 +297,7 @@ void rollbackIfActive(sqlite3* db) {
     }
 }
 
-} // namespace
+}
 Database::Database(const std::filesystem::path& directory) : directory_(directory) {
     std::filesystem::create_directories(directory_);
     if (sqlite3_open((directory_ / "tickets.db").string().c_str(), &db_) != SQLITE_OK) {
@@ -362,15 +362,15 @@ Ticket Database::getTicket(int id, bool deleted) {
     }
     return read(s.p);
 }
-// An empty search returns every ticket in the selected archive.
-// shortcut: load the full archive; add pagination when the shop archive becomes
-// slow.
+// an empty ticket search shows all tickets in the selected view
+
+
 std::vector<Ticket> Database::getAllTickets() {
     return searchTickets("");
 }
 std::vector<Ticket> Database::searchTickets(const std::string& query, bool deleted) {
     auto normalized = Text::search(query);
-    // A model like B550 should not match a phone containing 550.
+    // a mobo model should not match a customer phone number
     const bool phoneQuery = normalized.find_first_not_of("0123456789 +-().") == std::string::npos;
     auto phone = phoneQuery ? Text::phone(query) : "";
     std::string sql = "SELECT " + ticketColumns + " FROM tickets WHERE deleted_at IS " +

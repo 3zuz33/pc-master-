@@ -50,7 +50,7 @@ crow::response serveFile(const char* name, const char* contentType) {
     r.set_header("Referrer-Policy", "no-referrer");
     return r;
 }
-} // namespace
+}
 WebServer::WebServer(Database& db, const std::filesystem::path& dir, int port,
                      const std::string& origin)
     : db_(db), directory_(dir), origin_(origin), port_(port) {

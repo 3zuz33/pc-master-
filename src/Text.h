@@ -61,7 +61,7 @@ inline void append(std::string& out, uint32_t cp) {
         out += static_cast<char>(0x80 | (cp & 63));
     }
 }
-// Repair only legacy values when reading; new input still uses strict decode().
+// only fix broken text in old saved records; check new text before saving
 inline std::string clean(const std::string& value) {
     std::string out;
     for (size_t i = 0; i < value.size();) {
@@ -126,4 +126,4 @@ inline std::string phone(const std::string& value) {
     }
     return digits;
 }
-} // namespace Text
+}
