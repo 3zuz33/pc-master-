@@ -3,49 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A simple workspace for your PC repair shop.">
-  <title>PC MASTER — PC Repair Workspace</title>
+  <meta name="description" content="Track PC repair tickets and workshop supplies.">
+  <title>PC MASTER — Repair tickets</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/script.js" defer></script>
 </head>
 <body>
 <section id="login-view" class="login-view">
   <div class="login-card"><a class="brand" href="/">PC MASTER</a>
-    <h1>Your workshop, privately.</h1><p>Sign in with your six-digit PIN.</p>
+    <h1>Sign in</h1><p>Enter your six-digit PIN.</p>
     <noscript><p>JavaScript is required to sign in and manage tickets.</p></noscript><form id="login-form"><label>PIN<input id="login-password" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label>
     <p id="login-error" class="form-error" role="alert"></p><button class="button" type="submit">Sign in</button></form>
 
   </div>
 </section>
 <div id="workshop" hidden>
-<a class="skip" href="#overview">Skip to dashboard</a>
+<a class="skip" href="#main-content">Skip to main content</a>
 <aside class="sidebar">
   <a class="brand" href="#overview" aria-label="PC MASTER home">PC MASTER</a>
-  <p class="sidebar-label">YOUR WORKSPACE</p>
   <nav aria-label="Main navigation">
-    <a href="#overview"><span aria-hidden="true">▦</span> Overview <span class="nav-arrow" aria-hidden="true">↗</span></a>
-    <a href="#tickets"><span aria-hidden="true">▤</span> Repair tickets</a>
-    <a href="#supplies"><span aria-hidden="true">▧</span> Supplies</a>
-    <a href="#workflow"><span aria-hidden="true">⇄</span> Repair workflow</a>
+    <a href="#overview">Overview</a>
+    <a href="#tickets">Repair tickets</a>
+    <a href="#supplies">Supplies</a>
+    <a href="#workflow">Repair statuses</a>
   </nav>
-  <div class="sidebar-bottom"><span class="status-dot"></span> Local workspace<p>PC Repair Ticketing System<br>C++ · Crow</p><div class="profile"><span class="avatar">WS</span><div>Your workshop<small>Administrator</small></div></div></div>
 </aside>
-<main>
-  <header class="topbar"><span>Workspace <span class="crumb">/</span> Overview</span><div class="workspace-status"><span class="backup-status" title="Last successful local database backup">Last backup <strong id="last-backup">Loading…</strong></span><span class="private" id="server-status" data-state="checking" role="status" aria-live="polite" title="Checks whether this browser can reach the C++ server"><span class="status-dot" aria-hidden="true"></span><span id="server-status-text">Server · Checking</span></span></div></header>
-  <section id="overview" class="page-heading"><h1>PC MASTER</h1></section>
+<main id="main-content" tabindex="-1">
+  <header class="topbar">
+    <span class="backup-status" title="Last successful local database backup">Last backup <strong id="last-backup">Loading…</strong></span>
+    <span class="private" id="server-status" data-state="checking" role="status" title="Checks whether this browser can reach the C++ server"><span class="status-dot" aria-hidden="true"></span><span id="server-status-text">Server · Checking</span></span>
+  </header>
+  <section id="overview" class="page-heading"><h1>Overview</h1></section>
   <section class="ticket-toolbar" aria-label="Ticket actions">
-    <button class="button" id="create-ticket" type="button">Create ticket <span aria-hidden="true">＋</span></button>
+    <button class="button" id="create-ticket" type="button">Create ticket</button>
     <form id="search-form" class="search-bar"><label class="search-label" for="search">Search for a ticket</label><input id="search" placeholder="Search tickets by ID, customer, phone, or device" data-max-codepoints="200" type="search"><button class="button" type="submit">Search</button><button type="button" id="clear-search" class="secondary">Clear</button></form>
   </section>
-  <div class="section-heading"><h2>Workshop at a glance</h2><span class="muted">Done includes delivered repairs</span></div>
+  <div class="section-heading"><h2>Repair summary</h2><span class="muted">Finished repairs include Done and Delivered</span></div>
   <section class="stats" aria-label="Workshop statistics">
-    <article><div>Total tickets <span aria-hidden="true">▤</span></div><strong data-stat>—</strong><p>Every repair in one place</p></article>
-    <article><div>Active repairs <span aria-hidden="true">↻</span></div><strong data-stat>—</strong><p>Work currently on the bench</p></article>
-    <article><div>Recorded revenue <span aria-hidden="true">↗</span></div><strong data-stat>—</strong><p>Charges from all finished repairs</p></article>
-    <article class="profit-card"><div>Monthly profit <span aria-hidden="true">↗</span></div><strong data-stat>—</strong><p id="profit-period">This month · Riyadh time</p><p id="profit-note">Charge price minus repair cost</p></article>
+    <article><div>Total tickets</div><strong data-stat>—</strong></article>
+    <article><div>Active repairs</div><strong data-stat>—</strong><p>Under work or waiting for parts</p></article>
+    <article><div>Recorded revenue</div><strong data-stat>—</strong><p>Charges for finished repairs</p></article>
+    <article class="profit-card"><div>Monthly profit</div><strong data-stat>—</strong><p id="profit-period">This month · Riyadh time</p><p id="profit-note">Charge price minus repair cost</p></article>
   </section>
   <p id="app-message" role="status" class="app-message"></p><section id="tickets" class="tickets panel">
-    <div class="section-heading"><div><h2>Repair tickets</h2><p class="muted">A home for every device that comes through your door.</p></div><span class="tag">LIVE DATABASE</span></div>
+    <div class="section-heading"><h2>Repair tickets</h2></div>
     <div class="ticket-filters"><label for="ticket-view" class="sr-only">Ticket view</label><select id="ticket-view"><option value="active">Current tickets</option><option value="deleted">Deleted tickets</option></select> <label for="status-filter" class="sr-only">Filter by status</label><select id="status-filter"><option value="">All statuses</option></select></div>
     <div class="table-wrap"><table><thead><tr><th>TICKET</th><th>CUSTOMER</th><th>DEVICE SPECS / PROBLEM</th><th>STATUS</th><th>PRIORITY</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody id="ticket-rows"></tbody></table></div>
     <p class="list-count" id="list-count"></p>
@@ -62,14 +63,21 @@
     </div>
     <p id="supply-message" class="supply-message" role="status"></p>
   </section>
-  <section id="workflow" class="panel workflow"><div class="section-heading"><div><div class="eyebrow">FROM DROP-OFF TO PICKUP</div><h2>The repair pipeline</h2></div><span class="muted">4 stages · one clear process</span></div><ol><li><span>01</span><h3>Under work</h3><p>Diagnosis and repair</p></li><li><span>02</span><h3>Waiting for parts</h3><p>Parts on the way</p></li><li><span>03</span><h3>Done</h3><p>Ready for pickup</p></li><li><span>04</span><h3>Delivered</h3><p>Returned to the customer</p></li></ol></section>
+  <section id="workflow" class="panel workflow">
+    <div class="section-heading"><h2>Repair statuses</h2></div>
+    <ol>
+      <li><h3>Under work</h3><p>Diagnosis and repair</p></li>
+      <li><h3>Waiting for parts</h3><p>Parts on the way</p></li>
+      <li><h3>Done</h3><p>Ready for pickup</p></li>
+      <li><h3>Delivered</h3><p>Returned to the customer</p></li>
+    </ol>
+  </section>
   <section class="panel connection" aria-labelledby="connection-heading">
     <div><h2 id="connection-heading">Server connection</h2><p id="connection-message" role="status">Checking your local server…</p><p class="muted">Last checked: <time id="connection-checked">Not checked yet</time></p></div>
     <button class="button" id="check-connection" type="button">Check connection</button>
   </section>
   <noscript><p class="connection-warning">Enable JavaScript to check the server connection. The status badge cannot update without it.</p></noscript>
-  <section class="panel settings-panel"><div><h2>Workshop administration</h2><p class="muted">Backups stay on this server. Copy them to a separate drive for disaster recovery.</p></div><div class="admin-actions"><button id="backup-now" class="secondary" type="button">Back up now</button><button id="change-password" class="secondary" type="button">Change PIN</button><button id="logout" class="secondary" type="button">Sign out</button></div></section>
-  <footer><span><b>PC MASTER</b> A calmer workspace for better repairs.</span><span>Built for your workbench.</span></footer>
+  <section class="panel settings-panel"><div><h2>Settings</h2><p class="muted">Backups are saved on this server. Copy them to another drive.</p></div><div class="admin-actions"><button id="backup-now" class="secondary" type="button">Back up now</button><button id="change-password" class="secondary" type="button">Change PIN</button><button id="logout" class="secondary" type="button">Sign out</button></div></section>
 </main></div>
 <dialog id="ticket-dialog" aria-labelledby="ticket-title">
   <form id="ticket-form">

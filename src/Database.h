@@ -22,7 +22,6 @@ class Database {
     Database& operator=(const Database&) = delete;
     int createTicket(const Ticket&);
     Ticket getTicket(int id, bool deleted = false);
-    std::vector<Ticket> getAllTickets();
     std::vector<Ticket> searchTickets(const std::string&, bool deleted = false);
     void updateTicket(int id, const Ticket&, long long revision);
     void deleteTicket(int id, long long revision);

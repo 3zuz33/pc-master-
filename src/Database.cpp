@@ -365,9 +365,6 @@ Ticket Database::getTicket(int id, bool deleted) {
 // an empty ticket search shows all tickets in the selected view
 
 
-std::vector<Ticket> Database::getAllTickets() {
-    return searchTickets("");
-}
 std::vector<Ticket> Database::searchTickets(const std::string& query, bool deleted) {
     auto normalized = Text::search(query);
     // a mobo model should not match a customer phone number
@@ -564,11 +561,6 @@ std::string Database::backup(const std::filesystem::path& directory) {
     }
     std::unique_ptr<sqlite3, decltype(&sqlite3_close)> source(raw, sqlite3_close);
     sqlite3_busy_timeout(raw, 5000);
-    if (scalar(raw, "SELECT coalesce((SELECT "
-                    "julianday('now')-julianday(value)<30.0/86400 FROM settings "
-                    "WHERE key='last_backup'),0)") != 0) {
-        throw BackupBusy("A backup was just saved. Wait 30 seconds before making another.");
-    }
     snapshot(raw, directory);
     auto time = timestamp();
     Statement s(raw, "INSERT INTO settings(key,value) VALUES('last_backup',?) ON "

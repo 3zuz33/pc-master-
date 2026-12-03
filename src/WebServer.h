@@ -9,7 +9,8 @@ class WebServer {
     Database& db_;
     std::mutex mutex_;
     std::unordered_map<std::string, std::chrono::steady_clock::time_point> sessions_;
-    std::chrono::steady_clock::time_point nextLogin_{};
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point> nextLoginByIp_;
+    bool trustTailscaleServe_ = false;
     std::filesystem::path directory_;
     std::string origin_;
     int port_;

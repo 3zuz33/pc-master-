@@ -1,10 +1,13 @@
 #include "WebServer.h"
 #include "JsonFields.h"
+#include <asio/ip/address.hpp>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <regex>
 #include <sodium.h>
 #include <sstream>
+#include <string_view>
 
 namespace {
 std::string randomToken() {
@@ -57,6 +60,9 @@ WebServer::WebServer(Database& db, const std::filesystem::path& dir, int port,
     std::smatch authority;
     if (!std::regex_match(origin_, authority, std::regex(R"(^https?://([^/?#@]+)$)"))) {
         throw std::invalid_argument("PC_MASTER_ORIGIN must be an http(s) origin without a path.");
+    }
+    if (const char* trust = std::getenv("PC_MASTER_TRUST_TAILSCALE_SERVE")) {
+        trustTailscaleServe_ = std::string_view(trust) == "1";
     }
     CROW_ROUTE(app_, "/")([] { return serveFile("index.html", "text/html; charset=utf-8"); });
     CROW_ROUTE(app_,
@@ -269,7 +275,9 @@ crow::response WebServer::handleTickets(const crow::request& r, const std::strin
             throw std::invalid_argument("A ticket revision is required. Reload this ticket.");
         }
         double value = j["revision"].d();
-        if (!std::isfinite(value) || value < 1 || value > 9007199254740991.0 ||
+        // The browser must be able to send the exact revision back as a JavaScript number.
+        constexpr double maxSafeRevision = 9007199254740991.0;
+        if (!std::isfinite(value) || value < 1 || value > maxSafeRevision ||
             std::floor(value) != value) {
             throw std::invalid_argument("Invalid ticket revision.");
         }
@@ -303,7 +311,24 @@ void WebServer::run() {
 
 crow::response WebServer::login(const crow::request& r) {
     auto now = std::chrono::steady_clock::now();
-    if (now < nextLogin_) {
+    std::string ip = r.remote_ip_address;
+    // Same-host Tailscale Serve replaces this header with the client's address.
+    if (trustTailscaleServe_ && ip == "127.0.0.1") {
+        asio::error_code parseError;
+        const auto forwarded = asio::ip::make_address(r.get_header_value("X-Forwarded-For"),
+                                                       parseError);
+        if (!parseError) {
+            ip = forwarded.to_string();
+        }
+    }
+    for (auto it = nextLoginByIp_.begin(); it != nextLoginByIp_.end();) {
+        if (it->second <= now) {
+            it = nextLoginByIp_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (nextLoginByIp_.find(ip) != nextLoginByIp_.end()) {
         return error(429, "Wait one second before trying again.");
     }
     auto fields = crow::json::load(r.body);
@@ -315,7 +340,7 @@ crow::response WebServer::login(const crow::request& r) {
                                           password.size()) == 0;
     sodium_memzero(password.data(), password.size());
     if (!valid) {
-        nextLogin_ = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+        nextLoginByIp_[ip] = std::chrono::steady_clock::now() + std::chrono::seconds(1);
         return error(401, "Incorrect PIN.");
     }
     purgeExpiredSessions();

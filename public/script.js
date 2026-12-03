@@ -234,7 +234,7 @@ function renderTickets() {
         ? "No matching repairs. Try another search or status."
         : $("ticket-view").value === "deleted"
           ? "No deleted tickets."
-          : "Your bench is clear. Create your first repair ticket to get started.";
+          : "No repair tickets. Use Create ticket to add one.";
     tr.append(td);
     rows.append(tr);
   }

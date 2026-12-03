@@ -22,8 +22,9 @@ async function stop() {
   server.kill('SIGTERM');
   await exited;
 }
-async function start() {
-  server = spawn(binary, [], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+async function start(trustTailscaleServe = false) {
+  const serverEnv = { ...env, PC_MASTER_TRUST_TAILSCALE_SERVE: trustTailscaleServe ? '1' : '0' };
+  server = spawn(binary, [], { env: serverEnv, stdio: ['ignore', 'ignore', 'pipe'] });
   server.stderr.on('data', chunk => { log += chunk; });
   for (let i = 0; i < 100; i++) {
     if (server.exitCode !== null) throw new Error(log);
@@ -35,10 +36,10 @@ async function start() {
   }
   throw new Error('Server did not start. ' + log);
 }
-async function request(route, method = 'GET', body, expected = 200) {
+async function request(route, method = 'GET', body, expected = 200, headers = {}) {
   const response = await fetch(origin + '/api/' + route, {
     method, headers: { 'Content-Type': 'application/json',
-      'X-PC-Master-Request': '1', Origin: origin, Cookie: cookie },
+      'X-PC-Master-Request': '1', Origin: origin, Cookie: cookie, ...headers },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   const value = await response.json();
@@ -69,9 +70,19 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
     });
     assert.equal(foreignOrigin.status, 403);
     await request('login', 'POST', { password: '000000' }, 401);
-    await request('login', 'POST', { password: '123456' }, 429);
+    await request('login', 'POST', { password: '123456' }, 429,
+      { 'X-Forwarded-For': '100.64.0.1' });
     await delay(1100);
     await request('login', 'POST', { password: '123456' });
+  });
+  await t.test('only cool down the Tailscale client that entered a bad PIN', async () => {
+    await stop();
+    await start(true);
+    const firstClient = { 'X-Forwarded-For': '100.64.0.1' };
+    const secondClient = { 'X-Forwarded-For': 'fd7a:115c:a1e0::2' };
+    await request('login', 'POST', { password: '000000' }, 401, firstClient);
+    await request('login', 'POST', { password: '123456' }, 429, firstClient);
+    await request('login', 'POST', { password: '123456' }, 200, secondClient);
   });
   await t.test('create tickets with specs and priority; search Arabic and phone numbers', async () => {
     ticket = await request('tickets', 'POST', {
@@ -108,20 +119,26 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
     await request(`supplies/${supply.id}`, 'PATCH', { remaining: 53 });
     assert.deepEqual((await request('supplies'))[0], { ...supply, remaining: 53 });
   });
-  await t.test('delete and restore a ticket; save a manual backup', async () => {
+  await t.test('delete and restore a ticket; save two successive backups', async () => {
     await request(`tickets/${ticket.id}`, 'DELETE', { revision: ticket.revision });
     const [deleted] = await request('tickets/deleted');
     ticket = await request(`tickets/${deleted.id}/restore`, 'POST', { revision: deleted.revision });
     assert.equal(ticket.deleted_at, null);
     const backup = await request('backup', 'POST', {}, 201);
     assert.ok(backup.last_backup);
-    assert.equal(fs.readdirSync(path.join(data, 'backups')).filter(name => name.endsWith('.db')).length, 1);
+    const second = await request('backup', 'POST', {}, 201);
+    assert.equal((await request('backup')).last_backup, second.last_backup);
+    const files = fs.readdirSync(path.join(data, 'backups'));
+    assert.equal(files.filter(name => name.endsWith('.db')).length, 2);
+    assert.equal(files.some(name => name.endsWith('.partial')), false);
   });
   await t.test('change the PIN and keep tickets after restarting', async () => {
     await request('password', 'POST', { current: '123456', password: '654321' });
     await request('tickets', 'GET', undefined, 401);
+    await request('login', 'POST', { password: '654321' });
     await stop();
     await start();
+    await request('tickets', 'GET', undefined, 401);
     await request('login', 'POST', { password: '654321' });
     assert.equal((await request(`tickets/${ticket.id}`)).board, 'B550');
   });
