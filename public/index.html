@@ -36,7 +36,7 @@
   <section id="overview" class="page-heading"><h1>Overview</h1></section>
   <section class="ticket-toolbar" aria-label="Ticket actions">
     <button class="button" id="create-ticket" type="button">Create ticket</button>
-    <form id="search-form" class="search-bar"><label class="search-label" for="search">Search for a ticket</label><input id="search" placeholder="Search tickets by ID, customer, phone, or device" data-max-codepoints="200" type="search"><button class="button" type="submit">Search</button><button type="button" id="clear-search" class="secondary">Clear</button></form>
+    <form id="search-form" class="search-bar"><label class="search-label" for="search">Search for a ticket</label><input id="search" placeholder="Search tickets by ID, customer, phone, or device" type="search"><button class="button" type="submit">Search</button><button type="button" id="clear-search" class="secondary">Clear</button></form>
   </section>
   <div class="section-heading"><h2>Repair summary</h2><span class="muted">Finished repairs include Done and Delivered</span></div>
   <section class="stats" aria-label="Workshop statistics">
@@ -83,13 +83,13 @@
   <form id="ticket-form">
     <div class="dialog-heading"><h2 id="ticket-title">Create ticket</h2><button type="button" class="secondary" id="close-ticket" aria-label="Close ticket">×</button></div>
     <p class="muted" id="ticket-dates"></p><div class="form-grid">
-      <label>Customer name<input name="customer" required data-max-codepoints="120" autocomplete="name"></label>
-      <label>Phone number<input name="phone" required data-max-codepoints="40" autocomplete="tel"></label>
-      <label>CPU<input name="cpu" data-max-codepoints="120"></label>
-      <label>GPU<input name="gpu" data-max-codepoints="120"></label>
-      <label>RAM<input name="ram" data-max-codepoints="120"></label>
-      <label>Motherboard<input name="board" data-max-codepoints="120"></label>
-      <label class="wide">Problem description<textarea name="problem" required data-max-codepoints="5000" rows="3"></textarea></label>
+      <label>Customer name<input name="customer" required autocomplete="name"></label>
+      <label>Phone number<input name="phone" required autocomplete="tel"></label>
+      <label>CPU<input name="cpu"></label>
+      <label>GPU<input name="gpu"></label>
+      <label>RAM<input name="ram"></label>
+      <label>Motherboard<input name="board"></label>
+      <label class="wide">Problem description<textarea name="problem" required rows="3"></textarea></label>
       <label>Priority<select name="priority">
         <option>Urgent</option><option selected>Normal</option><option>Low</option>
       </select></label>
@@ -109,7 +109,7 @@
       <button id="close-supply" type="button" class="secondary" aria-label="Close supply form">×</button>
     </div>
     <div class="form-grid">
-      <label class="wide">Item name<input name="name" data-max-codepoints="120" required></label>
+      <label class="wide">Item name<input name="name" required></label>
       <label>Category<select name="category" required>
         <option>Cooling</option><option>Cleaning</option><option>Test Spares</option>
       </select></label>
@@ -128,7 +128,7 @@
 <dialog id="password-dialog" aria-labelledby="password-title"><form id="password-form">
   <div class="dialog-heading"><h2 id="password-title">Change PIN</h2><button type="button" id="close-password" class="secondary" aria-label="Close PIN settings">×</button></div>
   <p>Enter exactly six digits (0-9). Changing your PIN signs out all sessions.</p>
-  <label>Current PIN<input name="current" type="password" required data-max-codepoints="256" autocomplete="current-password"></label>
+  <label>Current PIN<input name="current" type="password" required autocomplete="current-password"></label>
   <label>New PIN<input name="password" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
   <label>Confirm new PIN<input name="confirm" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
   <p id="password-error" class="form-error" role="alert"></p><button type="submit" class="button">Change PIN</button>

@@ -245,21 +245,21 @@ function renderTickets() {
     " shown · Priority first, then oldest";
 }
 async function openTicket(id = null) {
-  const ticket = id === null ? null : await api("tickets/" + id);
+  const savedTicket = id === null ? null : await api("tickets/" + id);
   selectedId = id;
-  selectedRevision = ticket ? ticket.revision : null;
+  selectedRevision = savedTicket ? savedTicket.revision : null;
   const form = $("ticket-form");
   form.reset();
-  $("ticket-error").textContent = ticket?.text_warning
+  $("ticket-error").textContent = savedTicket?.text_warning
     ? "Legacy text contains unreadable characters shown as �. Check all fields before saving; the original bytes are preserved until you save."
     : "";
-  $("ticket-title").textContent = ticket ? "Ticket #" + id : "Create ticket";
-  $("ticket-dates").textContent = ticket
-    ? "Created " + date(ticket.created) + " · Updated " + date(ticket.updated)
+  $("ticket-title").textContent = savedTicket ? "Ticket #" + id : "Create ticket";
+  $("ticket-dates").textContent = savedTicket
+    ? "Created " + date(savedTicket.created) + " · Updated " + date(savedTicket.updated)
     : "Required: customer, phone, and problem.";
-  $("delete-ticket").hidden = !ticket;
-  $("save-status").hidden = !ticket;
-  if (ticket)
+  $("delete-ticket").hidden = !savedTicket;
+  $("save-status").hidden = !savedTicket;
+  if (savedTicket)
     for (const key of [
       "customer",
       "phone",
@@ -273,29 +273,12 @@ async function openTicket(id = null) {
       "repair_cost",
       "charge_price",
     ])
-      form.elements[key].value = ticket[key] ?? "";
+      form.elements[key].value = savedTicket[key] ?? "";
   else {
     form.elements.status.value = "Under work";
     form.elements.priority.value = "Normal";
   }
   $("ticket-dialog").showModal();
-}
-for (const input of document.querySelectorAll("[data-max-codepoints]")) {
-  const validate = () => {
-    const count = Array.from(input.value).length,
-      max = Number(input.dataset.maxCodepoints),
-      min = Number(input.dataset.minCodepoints || 0);
-    input.setCustomValidity(
-      count > max
-        ? "Use at most " + max + " characters."
-        : count > 0 && count < min
-          ? "Use at least " + min + " characters."
-          : "",
-    );
-  };
-  input.addEventListener("input", validate);
-  if (input.form)
-    input.form.addEventListener("reset", () => input.setCustomValidity(""));
 }
 for (const name of statuses)
   for (const id of ["status-filter", "ticket-status"]) {
@@ -366,20 +349,20 @@ $("ticket-view").addEventListener("change", () =>
 );
 $("ticket-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.currentTarget));
-  if (selectedId !== null) data.revision = selectedRevision;
+  const ticketEdits = Object.fromEntries(new FormData(event.currentTarget));
+  if (selectedId !== null) ticketEdits.revision = selectedRevision;
   for (const key of ["repair_cost", "charge_price"])
-    data[key] = data[key] === "" ? null : Number(data[key]);
+    ticketEdits[key] = ticketEdits[key] === "" ? null : Number(ticketEdits[key]);
   busy(
     event.submitter,
     async () => {
-      const saved = await api(
+      const savedTicket = await api(
         selectedId === null ? "tickets" : "tickets/" + selectedId,
         selectedId === null ? "POST" : "PUT",
-        data,
+        ticketEdits,
       );
       $("ticket-dialog").close();
-      message("Ticket #" + saved.id + " saved.");
+      message("Ticket #" + savedTicket.id + " saved.");
       await refresh();
     },
     "ticket-error",
@@ -389,16 +372,16 @@ $("save-status").addEventListener("click", (event) =>
   busy(
     event.currentTarget,
     async () => {
-      const ticket = await api("tickets/" + selectedId + "/status", "PATCH", {
+      const statusUpdate = await api("tickets/" + selectedId + "/status", "PATCH", {
         status: $("ticket-status").value,
         revision: selectedRevision,
       });
-      selectedRevision = ticket.revision;
+      selectedRevision = statusUpdate.revision;
       $("ticket-dates").textContent =
         "Created " +
-        date(ticket.created) +
+        date(statusUpdate.created) +
         " · Updated " +
-        date(ticket.updated);
+        date(statusUpdate.updated);
       $("ticket-error").textContent =
         "Status saved. Other edits are not saved until you click Save ticket.";
       await refresh();
