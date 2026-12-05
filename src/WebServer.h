@@ -9,7 +9,12 @@ class WebServer {
     Database& db_;
     std::mutex mutex_;
     std::unordered_map<std::string, std::chrono::steady_clock::time_point> sessions_;
-    std::unordered_map<std::string, std::chrono::steady_clock::time_point> nextLoginByIp_;
+    struct PinAttempts {
+        int failures = 0;
+        std::chrono::steady_clock::time_point retryAt;
+        std::chrono::steady_clock::time_point expiresAt;
+    };
+    std::unordered_map<std::string, PinAttempts> pinAttemptsByIp_;
     bool trustTailscaleServe_ = false;
     std::filesystem::path directory_;
     std::string origin_;

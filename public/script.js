@@ -163,9 +163,10 @@ async function refresh() {
 function renderTickets() {
   const rows = $("ticket-rows");
   rows.replaceChildren();
-  const visible = tickets.filter(
-    (t) => !$("status-filter").value || t.status === $("status-filter").value,
-  );
+  const statusFilter = $("status-filter").value;
+  const visible = statusFilter
+    ? tickets.filter((ticket) => ticket.status === statusFilter)
+    : tickets;
   for (const ticket of visible) {
     const row = document.createElement("tr");
     const cell = (text, className) => {
@@ -202,8 +203,8 @@ function renderTickets() {
     chip.dataset.status = ticket.status;
     chip.textContent = ticket.status;
     status.append(chip);
-    const priority = cell(ticket.priority || "Normal");
-    priority.dataset.priority = ticket.priority || "Normal";
+    const priority = ticket.priority || "Normal";
+    cell(priority).dataset.priority = priority;
     cell(new Date(ticket.created).toLocaleDateString());
     const action = cell("");
     const button = document.createElement("button");
@@ -238,11 +239,9 @@ function renderTickets() {
     tr.append(td);
     rows.append(tr);
   }
+  const repairLabel = visible.length === 1 ? "repair" : "repairs";
   $("list-count").textContent =
-    visible.length +
-    " repair" +
-    (visible.length === 1 ? "" : "s") +
-    " shown · Priority first, then oldest";
+    `${visible.length} ${repairLabel} shown · Priority first, then oldest`;
 }
 async function openTicket(id = null) {
   const savedTicket = id === null ? null : await api("tickets/" + id);
@@ -279,6 +278,16 @@ async function openTicket(id = null) {
     form.elements.priority.value = "Normal";
   }
   $("ticket-dialog").showModal();
+}
+for (const input of document.querySelectorAll("[data-max-codepoints]")) {
+  const validate = () => {
+    const max = Number(input.dataset.maxCodepoints);
+    const tooLong = Array.from(input.value).length > max;
+    input.setCustomValidity(tooLong ? "Use at most " + max + " characters." : "");
+  };
+  input.addEventListener("input", validate);
+  if (input.form)
+    input.form.addEventListener("reset", () => input.setCustomValidity(""));
 }
 for (const name of statuses)
   for (const id of ["status-filter", "ticket-status"]) {
@@ -350,15 +359,16 @@ $("ticket-view").addEventListener("change", () =>
 $("ticket-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const ticketEdits = Object.fromEntries(new FormData(event.currentTarget));
-  if (selectedId !== null) ticketEdits.revision = selectedRevision;
+  const creatingTicket = selectedId === null;
+  if (!creatingTicket) ticketEdits.revision = selectedRevision;
   for (const key of ["repair_cost", "charge_price"])
     ticketEdits[key] = ticketEdits[key] === "" ? null : Number(ticketEdits[key]);
   busy(
     event.submitter,
     async () => {
       const savedTicket = await api(
-        selectedId === null ? "tickets" : "tickets/" + selectedId,
-        selectedId === null ? "POST" : "PUT",
+        creatingTicket ? "tickets" : "tickets/" + selectedId,
+        creatingTicket ? "POST" : "PUT",
         ticketEdits,
       );
       $("ticket-dialog").close();

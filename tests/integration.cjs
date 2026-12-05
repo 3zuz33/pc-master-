@@ -56,28 +56,42 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
     fs.rmSync(data, { recursive: true, force: true });
   });
   let ticket;
-  await t.test('sign in and enforce the login cooldown', async () => {
+  await t.test('set a six-digit PIN and sign in', async () => {
     const invalid = spawnSync(binary, ['--set-pin'], { env, input: '12345\n' });
     assert.equal(invalid.status, 1);
     const setup = spawnSync(binary, ['--set-pin'], { env, input: '123456\n' });
     assert.equal(setup.status, 0, setup.stderr.toString());
     await start();
     await request('tickets', 'GET', undefined, 401);
-    await request('login', 'POST', { password: '123456' }, 403,
-      { Origin: 'https://example.com' });
+    const foreignOrigin = await fetch(origin + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json',
+        'X-PC-Master-Request': '1', Origin: 'https://example.com' },
+      body: JSON.stringify({ password: '123456' })
+    });
+    assert.equal(foreignOrigin.status, 403);
     await request('login', 'POST', { password: '000000' }, 401);
     await request('login', 'POST', { password: '123456' }, 429,
       { 'X-Forwarded-For': '100.64.0.1' });
-
+    await delay(1100);
+    await request('login', 'POST', { password: '123456' });
+  });
+  await t.test('only cool down the Tailscale client that entered a bad PIN', async () => {
     await stop();
     await start(true);
     const firstClient = { 'X-Forwarded-For': '100.64.0.1' };
     const secondClient = { 'X-Forwarded-For': 'fd7a:115c:a1e0::2' };
     await request('login', 'POST', { password: '000000' }, 401, firstClient);
     await request('login', 'POST', { password: '123456' }, 429, firstClient);
+    for (let failure = 2; failure <= 5; failure++) {
+      await delay(1100);
+      await request('login', 'POST', { password: '000000' }, failure === 5 ? 429 : 401,
+        firstClient);
+    }
+    await delay(1100);
+    await request('login', 'POST', { password: '123456' }, 429, firstClient);
     await request('login', 'POST', { password: '123456' }, 200, secondClient);
   });
-  await t.test('manage repairs and supplies', async () => {
+  await t.test('create tickets with specs and priority; search Arabic and phone numbers', async () => {
     ticket = await request('tickets', 'POST', {
       customer: 'أَحْمَد', phone: '٠٥٠١٢٣٤٥٦٧', problem: 'تنظيف وتبريد',
       status: 'Under work', cpu: 'Ryzen 5', gpu: 'RTX 3060', ram: '16 GB',
@@ -89,10 +103,13 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
     }, 201);
     assert.equal(ticket.cpu, 'Ryzen 5');
     assert.deepEqual((await request('tickets')).map(row => row.id), [urgent.id, ticket.id]);
-    const matches = await request('tickets/search?q=' + encodeURIComponent('احمد'));
-    assert.deepEqual(matches.map(row => row.id), [ticket.id]);
+    for (const query of ['احمد', '0501234567', 'B550']) {
+      const rows = await request('tickets/search?q=' + encodeURIComponent(query));
+      assert.deepEqual(rows.map(row => row.id), [ticket.id]);
+    }
     await request('tickets', 'POST', { ...ticket, repair_cost: -1 }, 400);
-
+  });
+  await t.test('finish a repair and calculate profit; reject stale changes', async () => {
     const revision = ticket.revision;
     ticket = await request(`tickets/${ticket.id}/status`, 'PATCH', { status: 'Done', revision });
     assert.equal(ticket.status, 'Done');
@@ -100,7 +117,8 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
     const stats = await request('statistics');
     assert.equal(stats.revenue, 100.75);
     assert.equal(stats.monthly_profit, 65.25);
-
+  });
+  await t.test('move a supply slider without editing its other details', async () => {
     await request('supplies', 'POST', {
       name: 'Thermal paste', category: 'Cooling', price: 45, remaining: 100
     }, 201);
@@ -108,17 +126,23 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
     await request(`supplies/${supply.id}`, 'PATCH', { remaining: 53 });
     assert.deepEqual((await request('supplies'))[0], { ...supply, remaining: 53 });
   });
-  await t.test('restore a ticket, back up, and restart', async () => {
+  await t.test('delete and restore a ticket; save two successive backups', async () => {
     await request(`tickets/${ticket.id}`, 'DELETE', { revision: ticket.revision });
     const [deleted] = await request('tickets/deleted');
     ticket = await request(`tickets/${deleted.id}/restore`, 'POST', { revision: deleted.revision });
     assert.equal(ticket.deleted_at, null);
-    await request('backup', 'POST', {}, 201);
+    const backup = await request('backup', 'POST', {}, 201);
+    assert.ok(backup.last_backup);
+    const second = await request('backup', 'POST', {}, 201);
+    assert.equal((await request('backup')).last_backup, second.last_backup);
     const files = fs.readdirSync(path.join(data, 'backups'));
-    assert.equal(files.length, 1);
-    assert.ok(files[0].endsWith('.db'));
+    assert.equal(files.filter(name => name.endsWith('.db')).length, 2);
+    assert.equal(files.some(name => name.endsWith('.partial')), false);
+  });
+  await t.test('change the PIN and keep tickets after restarting', async () => {
     await request('password', 'POST', { current: '123456', password: '654321' });
     await request('tickets', 'GET', undefined, 401);
+    await request('login', 'POST', { password: '654321' });
     await stop();
     await start();
     await request('tickets', 'GET', undefined, 401);

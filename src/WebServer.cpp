@@ -321,15 +321,20 @@ crow::response WebServer::login(const crow::request& r) {
             ip = forwarded.to_string();
         }
     }
-    for (auto it = nextLoginByIp_.begin(); it != nextLoginByIp_.end();) {
-        if (it->second <= now) {
-            it = nextLoginByIp_.erase(it);
+    constexpr int maxFailures = 5;
+    constexpr auto lockout = std::chrono::minutes(5);
+    for (auto it = pinAttemptsByIp_.begin(); it != pinAttemptsByIp_.end();) {
+        if (it->second.expiresAt <= now) {
+            it = pinAttemptsByIp_.erase(it);
         } else {
             ++it;
         }
     }
-    if (nextLoginByIp_.find(ip) != nextLoginByIp_.end()) {
-        return error(429, "Wait one second before trying again.");
+    const auto previous = pinAttemptsByIp_.find(ip);
+    if (previous != pinAttemptsByIp_.end() && previous->second.retryAt > now) {
+        return error(429, previous->second.failures >= maxFailures
+                              ? "Too many incorrect PIN attempts. Try again in a few minutes."
+                              : "Wait one second before trying again.");
     }
     auto fields = crow::json::load(r.body);
     if (!fields || fields.t() != crow::json::type::Object) {
@@ -340,9 +345,17 @@ crow::response WebServer::login(const crow::request& r) {
                                           password.size()) == 0;
     sodium_memzero(password.data(), password.size());
     if (!valid) {
-        nextLoginByIp_[ip] = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+        auto& attempts = pinAttemptsByIp_[ip];
+        const auto failedAt = std::chrono::steady_clock::now();
+        attempts.expiresAt = failedAt + lockout;
+        if (++attempts.failures >= maxFailures) {
+            attempts.retryAt = attempts.expiresAt;
+            return error(429, "Too many incorrect PIN attempts. Try again in five minutes.");
+        }
+        attempts.retryAt = failedAt + std::chrono::seconds(1);
         return error(401, "Incorrect PIN.");
     }
+    pinAttemptsByIp_.erase(ip);
     purgeExpiredSessions();
     if (sessions_.size() >= 100) {
         return error(429, "Too many active sessions.");
@@ -372,5 +385,6 @@ crow::response WebServer::changePassword(const crow::request& r) {
     db_.setPin(next);
     sodium_memzero(next.data(), next.size());
     sessions_.clear();
+    pinAttemptsByIp_.clear();
     return ok();
 }
