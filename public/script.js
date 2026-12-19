@@ -2,14 +2,14 @@
 const $ = (id) => document.getElementById(id);
 const specLabels = { cpu: "CPU", gpu: "GPU", ram: "RAM", board: "Motherboard" };
 const statuses = ["Under work", "Waiting for parts", "Done", "Delivered"];
-let tickets = [],
-  selectedId = null,
-  selectedRevision = null,
-  searchVersion = 0;
-let checking = false,
-  nextCheck;
-let supplyId = null,
-  supplyVersion = 0;
+let tickets = [];
+let selectedId = null;
+let selectedRevision = null;
+let searchVersion = 0;
+let checking = false;
+let nextCheck;
+let supplyId = null;
+let supplyVersion = 0;
 const supplyLists = {
   Cooling: $("supplies-cooling"),
   Cleaning: $("supplies-cleaning"),
@@ -28,7 +28,7 @@ function showLogin(message = "") {
   ++searchVersion;
   $("workshop").hidden = true;
   $("login-view").hidden = false;
-  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
   tickets = [];
   $("ticket-rows").replaceChildren();
   ++supplyVersion;
@@ -37,7 +37,7 @@ function showLogin(message = "") {
   $("supply-message").textContent = "";
   document
     .querySelectorAll("[data-stat]")
-    .forEach((e) => (e.textContent = "—"));
+    .forEach((stat) => (stat.textContent = "—"));
   $("ticket-form").reset();
   $("password-form").reset();
   $("login-error").textContent = message;
