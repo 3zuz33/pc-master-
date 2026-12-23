@@ -33,6 +33,11 @@ function setup() {
       querySelectorAll: (selector) =>
         selector === "dialog[open]" && dialog.open ? [dialog] : [],
     },
+    FormData: class {
+      constructor(form) {
+        return Object.entries(form.elements).map(([name, field]) => [name, field.value]);
+      }
+    },
     AbortController, setTimeout() {}, clearTimeout() {},
     fetch: (url) => new Promise(resolve => pending.set(url, resolve)),
   });
@@ -82,3 +87,43 @@ for (const id of [null, 2]) {
     assert.equal(vm.runInContext("selectedId", app), id);
   });
 }
+
+for (const id of [null, 12]) {
+  test("restore expired draft without saving, ticket " + id, async () => {
+    const { app, respond, fields, dialog } = setup();
+    const opening = app.openTicket(id);
+    if (id) respond(id);
+    await opening;
+    fields.problem.value = "No power\nعطل";
+    fields.repair_cost.value = "12.50";
+    app.fetch = async () => ({
+      status: 401, ok: false, headers: { get: () => "application/json" },
+      json: async () => ({ error: "Expired" }),
+    });
+    await assert.rejects(app.api("tickets"), /Expired/);
+    await assert.rejects(app.api("statistics"), /Expired/);
+    assert.equal(dialog.open, false);
+    assert.equal(fields.problem.value, "");
+    assert.equal(app.document.getElementById("workshop").hidden, true);
+    app.refresh = app.refreshSupplies = async () => {};
+    await app.enterWorkshop();
+    assert.equal(dialog.open, true);
+    assert.equal(fields.problem.value, "No power\nعطل");
+    assert.equal(fields.repair_cost.value, "12.50");
+    assert.equal(vm.runInContext("selectedId", app), id);
+    assert.equal(vm.runInContext("selectedRevision", app), id);
+    assert.equal(app.document.getElementById("delete-ticket").hidden, id === null);
+    assert.equal(vm.runInContext("expiredDraft", app), null);
+  });
+}
+
+test("explicit sign-out discards unsaved ticket data", async () => {
+  const { app, dialog, fields } = setup();
+  await app.openTicket();
+  fields.problem.value = "Unsaved";
+  app.showLogin();
+  app.refresh = app.refreshSupplies = async () => {};
+  await app.enterWorkshop();
+  assert.equal(dialog.open, false);
+  assert.equal(fields.problem.value, "");
+});

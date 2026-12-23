@@ -7,6 +7,7 @@ let selectedId = null;
 let selectedRevision = null;
 let searchVersion = 0;
 let ticketOpenVersion = 0;
+let expiredDraft = null;
 let checking = false;
 let nextCheck;
 let supplyId = null;
@@ -25,7 +26,18 @@ const money = (value) =>
       });
 const date = (value) =>
   value ? new Date(value).toLocaleString() : "No backups yet";
-function showLogin(message = "") {
+function showLogin(message = "", expired = false) {
+  if (!expired) expiredDraft = null;
+  if (expired && $("ticket-dialog").open) {
+    // Keep the original revision so a later save still detects conflicting edits.
+    expiredDraft = {
+      id: selectedId,
+      revision: selectedRevision,
+      values: Object.fromEntries(new FormData($("ticket-form"))),
+      dates: $("ticket-dates").textContent,
+      warning: $("ticket-error").textContent,
+    };
+  }
   ++ticketOpenVersion;
   selectedId = null;
   selectedRevision = null;
@@ -59,7 +71,7 @@ async function api(path, method = "GET", body) {
     body: payload,
   });
   if (response.status === 401 && path !== "login")
-    showLogin("Session expired. Please sign in again.");
+    showLogin("Session expired. Please sign in again.", true);
   const type = response.headers.get("content-type") || "";
   if (!/application\/(?:[\w.-]+\+)?json\b/i.test(type))
     throw new Error(
@@ -101,6 +113,14 @@ async function enterWorkshop() {
   $("login-view").hidden = true;
   $("workshop").hidden = false;
   $("login-form").reset();
+  if (expiredDraft) {
+    const { id, revision, values, dates, warning } = expiredDraft;
+    showTicket(id, { ...values, revision });
+    $("ticket-dates").textContent = dates;
+    $("ticket-error").textContent = ["Draft restored. Review before saving.", warning]
+      .filter(Boolean).join(" ");
+    expiredDraft = null;
+  }
   await Promise.all([refresh(), refreshSupplies()]);
 }
 async function refresh() {
@@ -251,6 +271,9 @@ async function openTicket(id = null) {
   const version = ++ticketOpenVersion;
   const savedTicket = id === null ? null : await api("tickets/" + id);
   if (version !== ticketOpenVersion || $("workshop").hidden) return;
+  showTicket(id, savedTicket);
+}
+function showTicket(id, savedTicket) {
   selectedId = id;
   selectedRevision = savedTicket ? savedTicket.revision : null;
   const form = $("ticket-form");
@@ -258,12 +281,12 @@ async function openTicket(id = null) {
   $("ticket-error").textContent = savedTicket?.text_warning
     ? "Legacy text contains unreadable characters shown as �. Check all fields before saving; the original bytes are preserved until you save."
     : "";
-  $("ticket-title").textContent = savedTicket ? "Ticket #" + id : "Create ticket";
+  $("ticket-title").textContent = id !== null ? "Ticket #" + id : "Create ticket";
   $("ticket-dates").textContent = savedTicket
     ? "Created " + date(savedTicket.created) + " · Updated " + date(savedTicket.updated)
     : "Required: customer, phone, and problem.";
-  $("delete-ticket").hidden = !savedTicket;
-  $("save-status").hidden = !savedTicket;
+  $("delete-ticket").hidden = id === null;
+  $("save-status").hidden = id === null;
   if (savedTicket)
     for (const key of [
       "customer",
