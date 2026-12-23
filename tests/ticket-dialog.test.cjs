@@ -162,3 +162,27 @@ for (const action of ["save", "status", "delete", "error"]) {
     assert.equal(get("ticket-error").textContent, "");
   });
 }
+
+test("failed view changes never show current tickets in the deleted list", async () => {
+  const { app } = setup();
+  const get = app.document.getElementById;
+  const rows = get("ticket-rows");
+  app.api = async (path) => {
+    if (path.startsWith("tickets/deleted")) throw new Error("Offline");
+    if (path.startsWith("tickets/search")) return [{ id: 1, problem: "Test", status: "Done" }];
+    return {};
+  };
+  await app.refresh();
+  assert.equal(rows.children.length, 1);
+  get("ticket-view").value = "deleted";
+  const switching = app.refresh();
+  assert.equal(rows.children.length, 0);
+  await switching;
+  get("status-filter").value = "Done";
+  get("status-filter").change();
+  assert.equal(rows.children.length, 0);
+  assert.match(get("list-count").textContent, /failed/i);
+  get("ticket-view").value = "active";
+  await app.refresh();
+  assert.equal(rows.children.length, 1);
+});

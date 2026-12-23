@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const specLabels = { cpu: "CPU", gpu: "GPU", ram: "RAM", board: "Motherboard" };
 const statuses = ["Under work", "Waiting for parts", "Done", "Delivered"];
-let tickets = [];
+let tickets = null;
 let selectedId = null;
 let selectedRevision = null;
 let searchVersion = 0;
@@ -45,7 +45,7 @@ function showLogin(message = "", expired = false) {
   $("workshop").hidden = true;
   $("login-view").hidden = false;
   document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
-  tickets = [];
+  tickets = null;
   $("ticket-rows").replaceChildren();
   ++supplyVersion;
   for (const list of Object.values(supplyLists)) list.replaceChildren();
@@ -129,6 +129,9 @@ async function refresh() {
   const current = () => version === searchVersion && !$("workshop").hidden;
   const route =
     $("ticket-view").value === "deleted" ? "tickets/deleted" : "tickets/search";
+  tickets = null;
+  $("ticket-rows").replaceChildren();
+  $("list-count").textContent = "Loading tickets…";
   const results = await Promise.allSettled([
     api(route + "?q=" + encodeURIComponent(query)).then((rows) => {
       if (current()) {
@@ -181,10 +184,11 @@ async function refresh() {
     .map((result) => result.reason.message);
   if (results[0].status === "rejected")
     $("list-count").textContent =
-      "Ticket refresh failed; any displayed results may be out of date.";
+      "Ticket refresh failed. Try again.";
   if (errors.length) message(errors.join(" "));
 }
 function renderTickets() {
+  if (tickets === null) return;
   const rows = $("ticket-rows");
   rows.replaceChildren();
   const statusFilter = $("status-filter").value;
