@@ -11,6 +11,8 @@ function setup() {
   function element() {
     return {
       value: "", dataset: {}, children: [],
+      setAttribute(name, value) { this[name] = value; },
+      querySelector() { return { remove() {} }; },
       addEventListener(event, handler) { this[event] = handler; },
       append(...items) { this.children.push(...items); },
       replaceChildren(...items) { this.children = items; },
@@ -24,6 +26,7 @@ function setup() {
     if (!nodes.has(id)) nodes.set(id, element());
     return nodes.get(id);
   };
+  get("device-art").content = { cloneNode: element };
   const dialog = get("ticket-dialog");
   const fields = get("ticket-form").elements = new Proxy({}, {
     get(target, name) { return target[name] ??= {}; },
@@ -36,6 +39,7 @@ function setup() {
       querySelectorAll: (selector) =>
         selector === "dialog[open]" && dialog.open ? [dialog] : [],
     },
+    window: { innerWidth: 1200 },
     FormData: class {
       constructor(form) {
         return Object.entries(form.elements).map(([name, field]) => [name, field.value]);
@@ -166,6 +170,7 @@ for (const action of ["save", "status", "delete", "error"]) {
 test("failed view changes never show current tickets in the deleted list", async () => {
   const { app } = setup();
   const get = app.document.getElementById;
+  app.setLayout("table");
   const rows = get("ticket-rows");
   app.api = async (path) => {
     if (path.startsWith("tickets/deleted")) throw new Error("Offline");
@@ -185,4 +190,30 @@ test("failed view changes never show current tickets in the deleted list", async
   get("ticket-view").value = "active";
   await app.refresh();
   assert.equal(rows.children.length, 1);
+});
+
+test("split selection follows filters, survives layout switches and clears on logout", async () => {
+  const { app } = setup();
+  const get = app.document.getElementById;
+  const queue = get("queue"), detail = get("detail");
+  app.api = async path => path.startsWith("tickets/search") ? [
+    {id: 3, device: "PC", problem: "Power", status: "Done"},
+    {id: 7, device: "Laptop", problem: "Battery", status: "Under work"},
+  ] : {};
+  await app.refresh();
+  assert.equal(queue.children.length, 2);
+  assert.equal(detail.children[1].textContent, "PC");
+  queue.children[1].click();
+  assert.equal(detail.children[1].textContent, "Laptop");
+  app.setLayout("table");
+  assert.equal(get("ticket-rows").children.length, 2);
+  app.setLayout("split");
+  assert.equal(detail.children[1].textContent, "Laptop");
+  get("status-filter").value = "Done";
+  get("status-filter").change();
+  assert.equal(detail.children[1].textContent, "PC");
+  app.showLogin();
+  assert.equal(queue.children.length, 0);
+  assert.equal(detail.children.length, 0);
+  assert.equal(get("ticket-rows").children.length, 0);
 });

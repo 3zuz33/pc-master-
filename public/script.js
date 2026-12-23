@@ -38,6 +38,7 @@ function showLogin(message = "", expired = false) {
       warning: $("ticket-error").textContent,
     };
   }
+  focusedTicket = null;
   ++ticketOpenVersion;
   selectedId = null;
   selectedRevision = null;
@@ -46,7 +47,7 @@ function showLogin(message = "", expired = false) {
   $("login-view").hidden = false;
   document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
   tickets = null;
-  $("ticket-rows").replaceChildren();
+  clearTicketViews();
   ++supplyVersion;
   for (const list of Object.values(supplyLists)) list.replaceChildren();
   $("supply-form").reset();
@@ -130,7 +131,7 @@ async function refresh() {
   const route =
     $("ticket-view").value === "deleted" ? "tickets/deleted" : "tickets/search";
   tickets = null;
-  $("ticket-rows").replaceChildren();
+  clearTicketViews();
   $("list-count").textContent = "Loading tickets…";
   const results = await Promise.allSettled([
     api(route + "?q=" + encodeURIComponent(query)).then((rows) => {
@@ -187,14 +188,162 @@ async function refresh() {
       "Ticket refresh failed. Try again.";
   if (errors.length) message(errors.join(" "));
 }
+let focusedTicket = null;
+let layout = "split";
+
+function setLayout(name) {
+  layout = name;
+  $("panes").hidden = name !== "split";
+  $("full-table").hidden = name !== "table";
+  for (const button of document.querySelectorAll("[data-layout]"))
+    button.setAttribute("aria-pressed", String(button.dataset.layout === name));
+  renderTickets();
+}
+for (const button of document.querySelectorAll("[data-layout]"))
+  button.addEventListener("click", () => setLayout(button.dataset.layout));
+
+function clearTicketViews() {
+  $("ticket-rows").replaceChildren();
+  $("queue").replaceChildren();
+  $("detail").replaceChildren();
+}
+
+function ticketAction(ticket, button) {
+  return busy(button, async () => {
+    if (!ticket.deleted_at) return openTicket(ticket.id);
+    await api("tickets/" + ticket.id + "/restore", "POST", { revision: ticket.revision });
+    message("Ticket #" + ticket.id + " restored.");
+    await refresh();
+  });
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function ticketLabels(ticket) {
+  const labels = element("span", "cluster");
+  const status = element("span", "status-chip", ticket.status);
+  status.dataset.status = ticket.status;
+  labels.append(element("span", "ticket-id", "#" + ticket.id), status);
+  return labels;
+}
+
+function priorityLabel(ticket) {
+  const node = element("span", "", ticket.priority || "Normal");
+  node.dataset.priority = node.textContent;
+  return node;
+}
+
+function deviceName(ticket) {
+  if (ticket.device === "PC" && ticket.cpu) return ticket.cpu + " PC";
+  return ticket.device || "PC";
+}
+
+function showDetail(ticket) {
+  const detail = $("detail");
+  const header = element("div", "line");
+  const labels = ticketLabels(ticket);
+  labels.append(priorityLabel(ticket));
+  const edit = element("button", "secondary", ticket.deleted_at ? "Restore ticket" : "Edit ticket");
+  edit.addEventListener("click", () => ticketAction(ticket, edit));
+  header.append(labels, edit);
+  const opened = new Date(ticket.created).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric",
+  });
+  detail.replaceChildren(
+    header,
+    element("h3", "", deviceName(ticket)),
+    element("p", "", [ticket.customer, ticket.phone, "Opened " + opened].join("  ·  ")),
+  );
+  if (ticket.text_warning)
+    detail.append(element("p", "form-error", "Legacy text contains unreadable characters. Review before saving."));
+  const problem = element("div", "part");
+  problem.append(element("h4", "", "Reported problem"), element("p", "", ticket.problem));
+  const hardware = element("div", "part");
+  const equipment = element("div", "equipment");
+  const specs = element("div", "specs");
+  for (const [key, label] of Object.entries(specLabels)) {
+    const line = element("div", "line");
+    line.append(element("small", "", label), element("b", "", ticket[key] || "—"));
+    specs.append(line);
+  }
+  const laptop = /laptop|notebook|thinkpad|zenbook|spectre|macbook|xps/i.test(ticket.device);
+  equipment.append($("device-art").content.cloneNode(true), specs);
+  equipment.querySelector(laptop ? ".tower" : ".laptop").remove();
+  hardware.append(element("h4", "", "Device specifications"), equipment);
+  const costs = element("div", "part costs");
+  for (const [label, amount] of [["Repair cost", ticket.repair_cost], ["Customer charge", ticket.charge_price]]) {
+    const column = element("div");
+    const value = element("strong", "", money(amount));
+    if (amount != null) value.append(element("span", "", " SAR"));
+    column.append(element("small", "", label), value);
+    costs.append(column);
+  }
+  detail.append(problem, hardware, costs);
+}
+
+function renderQueue(visible) {
+  const queue = $("queue");
+  const selected = visible.find(t => t.id === focusedTicket) || visible[0];
+  focusedTicket = selected.id;
+  let active;
+  for (const ticket of visible) {
+    const button = element("button", "pick");
+    const labels = ticketLabels(ticket);
+    labels.className = "line";
+    const line = element("span", "line");
+    line.append(element("b", "", deviceName(ticket)), priorityLabel(ticket));
+    button.append(labels, line, element("small", "", ticket.customer + " · " + ticket.problem));
+    button.setAttribute("aria-pressed", String(ticket === selected));
+    if (ticket === selected) active = button;
+    button.addEventListener("click", () => {
+      active.setAttribute("aria-pressed", "false");
+      active = button;
+      active.setAttribute("aria-pressed", "true");
+      focusedTicket = ticket.id;
+      showDetail(ticket);
+      if (window.innerWidth <= 840) $("detail").scrollIntoView({ block: "start" });
+    });
+    queue.append(button);
+  }
+  showDetail(selected);
+  queue.scrollTop = active.offsetTop - queue.offsetTop > queue.clientHeight - active.offsetHeight
+    ? active.offsetTop - queue.offsetTop : 0;
+}
+
 function renderTickets() {
   if (tickets === null) return;
-  const rows = $("ticket-rows");
-  rows.replaceChildren();
+  clearTicketViews();
   const statusFilter = $("status-filter").value;
   const visible = statusFilter
     ? tickets.filter((ticket) => ticket.status === statusFilter)
     : tickets;
+  const repairLabel = visible.length === 1 ? "repair" : "repairs";
+  $("list-count").textContent =
+    `${visible.length} ${repairLabel} shown · Priority first, then oldest`;
+  if (!visible.length) {
+    const emptyText =
+      $("search").value || $("status-filter").value
+        ? "No matching repairs. Try another search or status."
+        : $("ticket-view").value === "deleted"
+          ? "No deleted tickets."
+          : "No repair tickets. Use Create ticket to add one.";
+    if (layout === "split") $("detail").textContent = emptyText;
+    else {
+      const tr = element("tr");
+      const td = element("td", "empty", emptyText);
+      td.colSpan = 7;
+      tr.append(td);
+      $("ticket-rows").append(tr);
+    }
+    return;
+  }
+  if (layout === "split") return renderQueue(visible);
+  const rows = $("ticket-rows");
   for (const ticket of visible) {
     const row = document.createElement("tr");
     const cell = (text, className) => {
@@ -239,37 +388,10 @@ function renderTickets() {
     button.type = "button";
     button.className = "secondary";
     button.textContent = ticket.deleted_at ? "Restore" : "View / edit";
-    button.addEventListener("click", () =>
-      busy(button, async () => {
-        if (ticket.deleted_at) {
-          await api("tickets/" + ticket.id + "/restore", "POST", {
-            revision: ticket.revision,
-          });
-          message("Ticket #" + ticket.id + " restored.");
-          await refresh();
-        } else await openTicket(ticket.id);
-      }),
-    );
+    button.addEventListener("click", () => ticketAction(ticket, button));
     action.append(button);
     rows.append(row);
   }
-  if (!visible.length) {
-    const tr = document.createElement("tr"),
-      td = document.createElement("td");
-    td.colSpan = 7;
-    td.className = "empty";
-    td.textContent =
-      $("search").value || $("status-filter").value
-        ? "No matching repairs. Try another search or status."
-        : $("ticket-view").value === "deleted"
-          ? "No deleted tickets."
-          : "No repair tickets. Use Create ticket to add one.";
-    tr.append(td);
-    rows.append(tr);
-  }
-  const repairLabel = visible.length === 1 ? "repair" : "repairs";
-  $("list-count").textContent =
-    `${visible.length} ${repairLabel} shown · Priority first, then oldest`;
 }
 async function openTicket(id = null) {
   const version = ++ticketOpenVersion;
@@ -419,6 +541,7 @@ $("ticket-form").addEventListener("submit", (event) => {
     ticketEdits,
     (savedTicket) => {
       $("ticket-dialog").close();
+      focusedTicket = savedTicket.id;
       message("Ticket #" + savedTicket.id + " saved.");
     },
   );

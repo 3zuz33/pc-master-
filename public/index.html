@@ -25,15 +25,14 @@
     <a href="#overview">Overview</a>
     <a href="#tickets">Repair tickets</a>
     <a href="#supplies">Supplies</a>
-    <a href="#workflow">Repair statuses</a>
   </nav>
 </aside>
 <main id="main-content" tabindex="-1">
-  <header class="topbar">
+  <header class="topbar" id="overview">
+    <h1>Overview</h1>
     <span class="backup-status" title="Last successful local database backup">Last backup <strong id="last-backup">Loading…</strong></span>
     <span class="private" id="server-status" data-state="checking" role="status" title="Checks whether this browser can reach the C++ server"><span class="status-dot" aria-hidden="true"></span><span id="server-status-text">Server · Checking</span></span>
   </header>
-  <section id="overview" class="page-heading"><h1>Overview</h1></section>
   <section class="ticket-toolbar" aria-label="Ticket actions">
     <button class="button" id="create-ticket" type="button">Create ticket</button>
     <form id="search-form" class="search-bar"><label class="search-label" for="search">Search for a ticket</label><input id="search" placeholder="Search #ID, customer, phone, device or problem" data-max-codepoints="200" type="search"><button class="button" type="submit">Search</button><button type="button" id="clear-search" class="secondary">Clear</button></form>
@@ -46,9 +45,14 @@
     <article class="profit-card"><div>Monthly profit</div><strong data-stat>—</strong><p id="profit-period">This month · Riyadh time</p><p id="profit-note">Charge price minus repair cost</p></article>
   </section>
   <p id="app-message" role="status" class="app-message"></p><section id="tickets" class="tickets panel">
-    <div class="section-heading"><h2>Repair tickets</h2></div>
+    <div class="section-heading"><h2>Repair tickets</h2>
     <div class="ticket-filters"><label for="ticket-view" class="sr-only">Ticket view</label><select id="ticket-view"><option value="active">Current tickets</option><option value="deleted">Deleted tickets</option></select> <label for="status-filter" class="sr-only">Filter by status</label><select id="status-filter"><option value="">All statuses</option></select></div>
-    <div class="table-wrap"><table><thead><tr><th>TICKET</th><th>CUSTOMER</th><th>DEVICE SPECS / PROBLEM</th><th>STATUS</th><th>PRIORITY</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody id="ticket-rows"></tbody></table></div>
+    <div class="modes" role="group" aria-label="Ticket layout"><button data-layout="split" aria-pressed="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="M6 2v12"/></svg>Split</button>
+        <button data-layout="table" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="M1 6h14M1 10h14M6 2v12"/></svg>Table</button>
+      </div>
+    </div>
+    <div id="panes"><div id="queue"></div><section id="detail" aria-label="Selected ticket"></section></div>
+    <div class="table-wrap" id="full-table" hidden><table><thead><tr><th>TICKET</th><th>CUSTOMER</th><th>DEVICE SPECS / PROBLEM</th><th>STATUS</th><th>PRIORITY</th><th>CREATED</th><th>ACTIONS</th></tr></thead><tbody id="ticket-rows"></tbody></table></div>
     <p class="list-count" id="list-count"></p>
   </section>
   <section id="supplies" class="panel" aria-labelledby="supplies-heading">
@@ -62,15 +66,6 @@
       <section><h3 class="supply-heading">Test Spares</h3><ul id="supplies-spares"></ul></section>
     </div>
     <p id="supply-message" class="supply-message" role="status"></p>
-  </section>
-  <section id="workflow" class="panel workflow">
-    <div class="section-heading"><h2>Repair statuses</h2></div>
-    <ol>
-      <li><h3>Under work</h3><p>Diagnosis and repair</p></li>
-      <li><h3>Waiting for parts</h3><p>Parts on the way</p></li>
-      <li><h3>Done</h3><p>Ready for pickup</p></li>
-      <li><h3>Delivered</h3><p>Returned to the customer</p></li>
-    </ol>
   </section>
   <section class="panel connection" aria-labelledby="connection-heading">
     <div><h2 id="connection-heading">Server connection</h2><p id="connection-message" role="status">Checking your local server…</p><p class="muted">Last checked: <time id="connection-checked">Not checked yet</time></p></div>
@@ -133,6 +128,82 @@
   <label>Confirm new PIN<input name="confirm" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
   <p id="password-error" class="form-error" role="alert"></p><button type="submit" class="button">Change PIN</button>
 </form></dialog>
+<template id="device-art">
+<svg viewBox="0 0 300 210" fill="none" stroke="#788489" stroke-width="1.1" stroke-linejoin="round" aria-label="Device illustration">
+<defs>
+<pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
+<circle cx="2" cy="2" r=".7" fill="#454c51" stroke="none"/>
+</pattern>
+</defs>
+<rect x="4" y="4" width="292" height="202" fill="url(#grid)" stroke="none"/>
+<g class="tower">
+<path d="M55 42L137 14L247 38L165 70Z" fill="#343b3e"/>
+<path d="M55 42L165 70V198L55 165Z" fill="#171b1f"/>
+<path d="M165 70L247 38V165L165 198Z" fill="#262b2f"/>
+<g transform="matrix(1 .28 0 1 55 42)">
+<rect x="6" y="6" width="98" height="112" rx="3"/>
+<rect x="12" y="13" width="64" height="56" fill="#242d2b"/>
+<g transform="translate(40 39) scale(1.05)">
+<circle r="20"/>
+<circle r="17" stroke="#a1b68a"/>
+<path transform="rotate(0)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(45)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(90)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(135)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(180)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(225)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(270)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(315)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<circle r="5" fill="#181d1a"/>
+</g>
+<path d="M70 18v40M65 18v40" stroke="#c7ed93" stroke-width="3"/>
+<rect x="13" y="72" width="85" height="14" fill="#38423b"/>
+<path d="M17 77h60" stroke="#c7ed93" stroke-width="2"/>
+<path d="M12 94h86v18H12zM82 14v52M88 14v52M94 14v52"/>
+</g>
+<g transform="matrix(1 -.39 0 1 165 70)">
+<rect x="8" y="7" width="66" height="113" rx="4" fill="#121618"/>
+<g transform="translate(41 36) scale(1.25)">
+<circle r="20"/>
+<circle r="17" stroke="#a1b68a"/>
+<path transform="rotate(0)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(45)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(90)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(135)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(180)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(225)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(270)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(315)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<circle r="5" fill="#181d1a"/>
+</g>
+<g transform="translate(41 91) scale(1.25)">
+<circle r="20"/>
+<circle r="17" stroke="#a1b68a"/>
+<path transform="rotate(0)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(45)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(90)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(135)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(180)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(225)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(270)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<path transform="rotate(315)" d="M0-4Q-12-14 0-16L5-15Q2-12 4-3Z" fill="#313b33" stroke="#81917c"/>
+<circle r="5" fill="#181d1a"/>
+</g>
+<path d="M76 12v100" stroke="#c7ed93" stroke-width="2"/>
+</g>
+<path d="M78 41l58-19 81 17-56 21zM106 34l80 18M130 26l75 17M90 38l82 19"/>
+</g>
+<g class="laptop">
+<g transform="translate(0 12)">
+<path d="M64 34h173l-9 112H55Z" fill="#252c30"/>
+<path d="M71 41h159l-8 97H63Z" fill="#14191c"/>
+<path d="M55 146h173l41 31H23Z" fill="#303639"/>
+<path d="M23 177l4 5h238l4-5M69 151h150l14 13H58Z M114 168h55l4 6h-61Z M62 156h162M60 160h169"/>
+<path d="M87 98h27l10-28 13 46 14-54 13 36h40" stroke="#c7ed93" stroke-width="2"/>
+</g>
+</g>
+</svg>
+</template>
 </body>
 </html>
 
