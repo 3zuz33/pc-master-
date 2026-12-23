@@ -119,7 +119,7 @@ inline std::string phone(const std::string& value) {
     if (digits.rfind("00966", 0) == 0) {
         digits.erase(0, 2);
     }
-    if (digits.size() == 10 && digits.rfind("05", 0) == 0) {
+    if (digits.size() <= 10 && digits.rfind("05", 0) == 0) {
         digits = "966" + digits.substr(1);
     } else if (digits.size() == 9 && digits.front() == '5') {
         digits = "966" + digits;

@@ -103,10 +103,12 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
     }, 201);
     assert.equal(ticket.cpu, 'Ryzen 5');
     assert.deepEqual((await request('tickets')).map(row => row.id), [urgent.id, ticket.id]);
-    for (const query of ['احمد', '0501234567', 'B550']) {
+    for (const query of ['احمد', '0501234567', '050123', 'تبريد', 'B550', '#' + ticket.id]) {
       const rows = await request('tickets/search?q=' + encodeURIComponent(query));
       assert.deepEqual(rows.map(row => row.id), [ticket.id]);
     }
+    assert.deepEqual(await request('tickets/search?q=%23999999'), []);
+    assert.deepEqual((await request('tickets/search?q=TEST%20SPARE')).map(row => row.id), [urgent.id]);
     await request('tickets', 'POST', { ...ticket, repair_cost: -1 }, 400);
   });
   await t.test('finish a repair and calculate profit; reject stale changes', async () => {
@@ -128,7 +130,9 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
   });
   await t.test('delete and restore a ticket; save two successive backups', async () => {
     await request(`tickets/${ticket.id}`, 'DELETE', { revision: ticket.revision });
-    const [deleted] = await request('tickets/deleted');
+    assert.deepEqual(await request('tickets/search?q=%23' + ticket.id), []);
+    const [deleted] = await request('tickets/deleted?q=%23' + ticket.id);
+    assert.equal(deleted.id, ticket.id);
     ticket = await request(`tickets/${deleted.id}/restore`, 'POST', { revision: deleted.revision });
     assert.equal(ticket.deleted_at, null);
     const backup = await request('backup', 'POST', {}, 201);

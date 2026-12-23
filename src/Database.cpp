@@ -370,22 +370,27 @@ std::vector<Ticket> Database::searchTickets(const std::string& query, bool delet
     // a mobo model should not match a customer phone number
     const bool phoneQuery = normalized.find_first_not_of("0123456789 +-().") == std::string::npos;
     auto phone = phoneQuery ? Text::phone(query) : "";
+    const bool exactId = normalized.size() > 1 && normalized.front() == '#' &&
+                         normalized.find_first_not_of("0123456789", 1) == std::string::npos;
     std::string sql = "SELECT " + ticketColumns + " FROM tickets WHERE deleted_at IS " +
-                      (deleted ? "NOT NULL" : "NULL") +
-                      " AND (instr(CAST(id AS TEXT),?)>0 OR "
-                      "instr(pc_master_text(customer),?)>0 OR "
-                      "instr(pc_master_text(phone),?)>0 OR "
-                      "instr(pc_master_text(device||' '||cpu||' "
-                      "'||gpu||' '||ram||' '||board),?)>0 OR (?!='' AND "
-                      "instr(pc_master_phone(phone),?)>0)) ORDER BY CASE "
-                      "priority WHEN 'Urgent' THEN 0 "
-                      "WHEN 'Normal' THEN 1 ELSE 2 END, created ASC, id ASC";
-    Statement s(db_, sql.c_str());
-    for (int n = 1; n <= 4; n++) {
-        s.text(n, normalized);
+                      (deleted ? "NOT NULL" : "NULL");
+    if (exactId) {
+        sql += " AND id=?1";
+    } else {
+        sql += " AND (instr(CAST(id AS TEXT),?1)>0 OR "
+               "instr(pc_master_text(customer),?1)>0 OR "
+               "instr(pc_master_text(phone),?1)>0 OR "
+               "instr(pc_master_text(problem),?1)>0 OR "
+               "instr(pc_master_text(device||' '||cpu||' '||gpu||' '||ram||' '||board),?1)>0 OR "
+               "(?2!='' AND instr(pc_master_phone(phone),?2)>0))";
     }
-    s.text(5, phone);
-    s.text(6, phone);
+    sql += " ORDER BY CASE priority WHEN 'Urgent' THEN 0 "
+           "WHEN 'Normal' THEN 1 ELSE 2 END, created ASC, id ASC";
+    Statement s(db_, sql.c_str());
+    s.text(1, exactId ? normalized.substr(1) : normalized);
+    if (!exactId) {
+        s.text(2, phone);
+    }
     std::vector<Ticket> result;
     while (s.step() == SQLITE_ROW) {
         result.push_back(read(s.p));
