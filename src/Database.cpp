@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
+#include <regex>
 #include <sodium.h>
 #include <sstream>
 namespace {
@@ -213,11 +214,13 @@ void snapshot(sqlite3* source, const std::filesystem::path& directory) {
         throw;
     }
     {
+        // Only rotate names emitted by timestamp(true) plus the random hex suffix.
+        static const std::regex snapshotName(
+            R"(tickets-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}\.[0-9]{3}Z-[0-9a-f]{1,8}\.db)");
         std::vector<std::filesystem::path> files;
         for (const auto& entry : std::filesystem::directory_iterator(backups)) {
-            auto n = entry.path().filename().string();
-            if (entry.is_regular_file() && n.rfind("tickets-", 0) == 0 && n.size() > 18 &&
-                n[12] == '-' && entry.path().extension() == ".db") {
+            const auto name = entry.path().filename().string();
+            if (!entry.is_symlink() && entry.is_regular_file() && std::regex_match(name, snapshotName)) {
                 files.push_back(entry.path());
             }
         }

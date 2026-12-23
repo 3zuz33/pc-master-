@@ -143,6 +143,19 @@ test('PC MASTER workshop workflow', { timeout: 30000 }, async t => {
     assert.equal(files.filter(name => name.endsWith('.db')).length, 2);
     assert.equal(files.some(name => name.endsWith('.partial')), false);
   });
+  await t.test('rotation leaves manual archives and incomplete files alone', async () => {
+    const dir = path.join(data, 'backups');
+    const keep = ['tickets-1990-archive.db', 'tickets-1990-01-01T00-00-00.000Z-a.db.partial'];
+    for (const name of keep) fs.writeFileSync(path.join(dir, name), 'keep');
+    for (let i = 0; i < 28; i++) {
+      const name = 'tickets-2000-01-01T00-00-00.000Z-' + i.toString(16) + '.db';
+      fs.writeFileSync(path.join(dir, name), 'old');
+    }
+    await request('backup', 'POST', {}, 201);
+    for (const name of keep) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), 'keep');
+    assert.equal(fs.readdirSync(dir).length, 30 + keep.length);
+    assert(!fs.existsSync(path.join(dir, 'tickets-2000-01-01T00-00-00.000Z-0.db')));
+  });
   await t.test('change the PIN and keep tickets after restarting', async () => {
     await request('password', 'POST', { current: '123456', password: '654321' });
     await request('tickets', 'GET', undefined, 401);
