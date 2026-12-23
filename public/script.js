@@ -6,6 +6,7 @@ let tickets = [];
 let selectedId = null;
 let selectedRevision = null;
 let searchVersion = 0;
+let ticketOpenVersion = 0;
 let checking = false;
 let nextCheck;
 let supplyId = null;
@@ -25,6 +26,9 @@ const money = (value) =>
 const date = (value) =>
   value ? new Date(value).toLocaleString() : "No backups yet";
 function showLogin(message = "") {
+  ++ticketOpenVersion;
+  selectedId = null;
+  selectedRevision = null;
   ++searchVersion;
   $("workshop").hidden = true;
   $("login-view").hidden = false;
@@ -244,7 +248,9 @@ function renderTickets() {
     `${visible.length} ${repairLabel} shown · Priority first, then oldest`;
 }
 async function openTicket(id = null) {
+  const version = ++ticketOpenVersion;
   const savedTicket = id === null ? null : await api("tickets/" + id);
+  if (version !== ticketOpenVersion || $("workshop").hidden) return;
   selectedId = id;
   selectedRevision = savedTicket ? savedTicket.revision : null;
   const form = $("ticket-form");
