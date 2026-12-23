@@ -2,7 +2,7 @@ build/
 build-*/
 vcpkg_installed/
 .vs/
-.env
+*.env
 data/
 backups/
 *.db
