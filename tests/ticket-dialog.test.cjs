@@ -10,7 +10,10 @@ function setup() {
   const nodes = new Map();
   function element() {
     return {
-      addEventListener() {}, append() {}, replaceChildren() {},
+      value: "", dataset: {}, children: [],
+      addEventListener(event, handler) { this[event] = handler; },
+      append(...items) { this.children.push(...items); },
+      replaceChildren(...items) { this.children = items; },
       reset() { for (const field of Object.values(this.elements || {})) field.value = ""; },
       showModal() { this.open = true; },
       close() { this.open = false; },
@@ -38,7 +41,7 @@ function setup() {
         return Object.entries(form.elements).map(([name, field]) => [name, field.value]);
       }
     },
-    AbortController, setTimeout() {}, clearTimeout() {},
+    confirm: () => true, AbortController, setTimeout() {}, clearTimeout() {},
     fetch: (url) => new Promise(resolve => pending.set(url, resolve)),
   });
   vm.runInContext(script, app);
@@ -127,3 +130,35 @@ test("explicit sign-out discards unsaved ticket data", async () => {
   assert.equal(dialog.open, false);
   assert.equal(fields.problem.value, "");
 });
+
+for (const action of ["save", "status", "delete", "error"]) {
+  test("late " + action + " cannot change the next editor", async () => {
+    const { app, dialog, fields, respond } = setup();
+    const get = app.document.getElementById;
+    const first = app.openTicket(1);
+    respond(1);
+    await first;
+    const pending = Promise.withResolvers();
+    app.api = () => pending.promise;
+    app.refresh = async () => {};
+    if (action === "save") {
+      const form = get("ticket-form");
+      form.submit({ preventDefault() {}, currentTarget: form, submitter: {} });
+    } else {
+      const button = get(action === "delete" ? "delete-ticket" : "save-status");
+      button.click({ currentTarget: button });
+    }
+    dialog.close();
+    const id = action === "error" ? 1 : 2;
+    app.api = async () => ({ revision: 2 });
+    await app.openTicket(id);
+    fields.problem.value = "Unsaved";
+    if (action === "error") pending.reject(new Error("Old request failed"));
+    else pending.resolve({ id: 1, revision: 9 });
+    await new Promise(setImmediate);
+    assert.equal(dialog.open, true);
+    assert.equal(fields.problem.value, "Unsaved");
+    assert.equal(vm.runInContext("selectedRevision", app), 2);
+    assert.equal(get("ticket-error").textContent, "");
+  });
+}

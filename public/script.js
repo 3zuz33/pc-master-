@@ -385,6 +385,22 @@ $("status-filter").addEventListener("change", renderTickets);
 $("ticket-view").addEventListener("change", () =>
   refresh().catch((error) => message(error.message)),
 );
+function writeTicket(button, path, method, data, onSaved) {
+  const version = ticketOpenVersion;
+  const current = () => version === ticketOpenVersion && $("ticket-dialog").open;
+  return busy(button, async () => {
+    let result;
+    try {
+      result = await api(path, method, data);
+    } catch (error) {
+      if (current()) throw error;
+      if (!$("workshop").hidden) message(error.message);
+      return;
+    }
+    if (current()) onSaved(result);
+    if (!$("workshop").hidden) await refresh();
+  }, "ticket-error");
+}
 $("ticket-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const ticketEdits = Object.fromEntries(new FormData(event.currentTarget));
@@ -392,40 +408,30 @@ $("ticket-form").addEventListener("submit", (event) => {
   if (!creatingTicket) ticketEdits.revision = selectedRevision;
   for (const key of ["repair_cost", "charge_price"])
     ticketEdits[key] = ticketEdits[key] === "" ? null : Number(ticketEdits[key]);
-  busy(
+  writeTicket(
     event.submitter,
-    async () => {
-      const savedTicket = await api(
-        creatingTicket ? "tickets" : "tickets/" + selectedId,
-        creatingTicket ? "POST" : "PUT",
-        ticketEdits,
-      );
+    creatingTicket ? "tickets" : "tickets/" + selectedId,
+    creatingTicket ? "POST" : "PUT",
+    ticketEdits,
+    (savedTicket) => {
       $("ticket-dialog").close();
       message("Ticket #" + savedTicket.id + " saved.");
-      await refresh();
     },
-    "ticket-error",
   );
 });
 $("save-status").addEventListener("click", (event) =>
-  busy(
+  writeTicket(
     event.currentTarget,
-    async () => {
-      const statusUpdate = await api("tickets/" + selectedId + "/status", "PATCH", {
-        status: $("ticket-status").value,
-        revision: selectedRevision,
-      });
+    "tickets/" + selectedId + "/status",
+    "PATCH",
+    { status: $("ticket-status").value, revision: selectedRevision },
+    (statusUpdate) => {
       selectedRevision = statusUpdate.revision;
       $("ticket-dates").textContent =
-        "Created " +
-        date(statusUpdate.created) +
-        " · Updated " +
-        date(statusUpdate.updated);
+        "Created " + date(statusUpdate.created) + " · Updated " + date(statusUpdate.updated);
       $("ticket-error").textContent =
         "Status saved. Other edits are not saved until you click Save ticket.";
-      await refresh();
     },
-    "ticket-error",
   ),
 );
 $("delete-ticket").addEventListener("click", (event) => {
@@ -437,17 +443,15 @@ $("delete-ticket").addEventListener("click", (event) => {
     )
   )
     return;
-  busy(
+  writeTicket(
     event.currentTarget,
-    async () => {
-      await api("tickets/" + selectedId, "DELETE", {
-        revision: selectedRevision,
-      });
+    "tickets/" + selectedId,
+    "DELETE",
+    { revision: selectedRevision },
+    () => {
       $("ticket-dialog").close();
       message("Ticket moved to Deleted tickets.");
-      await refresh();
     },
-    "ticket-error",
   );
 });
 async function refreshSupplies() {
